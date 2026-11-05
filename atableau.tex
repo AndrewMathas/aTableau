@@ -1,7 +1,8 @@
 % ----------------------------------------------------------------------
 % aTableau manual - Andrew Mathas (C) 2022-2026
-% Modified: 19:12 Friday, 02 October 2026
+% Modified: 12:33 Wednesday, 07 October 2026
 % ----------------------------------------------------------------------
+\DocumentMetadata{check-tagging-status}
 \documentclass{amsart}
 \usepackage[svgnames,table]{xcolor}
 \usepackage{atableau}
@@ -1030,8 +1031,8 @@
   \autoref{SS:abcoordinates} for more detail about using these
   coordinates for tableaux and abacuses, respectively.
 
-  The \aTableau package provides twelve commands for drawing
-  pictures:
+  The \aTableau package provides the following twelve commands
+  for drawing pictures:
   \begin{center}
     \rowcolors{1}{}{LightSkyBlue!10}
     \begin{tabular}{Lll}
@@ -1041,7 +1042,7 @@
       Abacus         & An abacus for a partition         & \autoref{S:Abacus}\\
       Diagram        & A Young diagram for a partition   & \autoref{S:Diagram}\\
       Multidiagram   & An $\ell$-tuple of Young diagrams & \autoref{S:Multitableau} \\
-      Multitableau   & An $\ell$-tuple of tableaux      & \autoref{S:Multitableau} \\
+      Multitableau   & An $\ell$-tuple of tableaux       & \autoref{S:Multitableau} \\
       RibbonTableau  & A ribbon tableau                  & \autoref{S:RibbonTableaux} \\
       ShiftedDiagram & A shifted Young diagram           & \autoref{S:Shifted} \\
       ShiftedTableau & A shifted tableau                 & \autoref{S:Shifted} \\
@@ -2491,7 +2492,7 @@
 
   These keys inject \TikZ code into the underlying \keyword{tikzpicture}
   environment, where the tableau is drawn after the
-  \option{tikz before} commands, and before the \option{tikz before}
+  \option{tikz before} commands, and before the \option{tikz after}
   commands.
 
   \begin{example}[lefthand width=0.24\textwidth]{tableauTikzBefore}
@@ -4433,7 +4434,7 @@
   partition, which corresponds to the partitions obtained by reading the
   beta numbers down each runner. The quotients can be given as either
   partitions, or as beta numbers when the \option{beta numbers} key is
-  used. The syntax is exactly the same as described in the previous
+  present. The syntax is exactly the same as described in the previous
   section except that the different components of the quotient are
   separated by a pipe symbol~\keyword{|}. The number of components in the
   quotient must be less than or equal to the number of runners. Any
@@ -4457,7 +4458,9 @@
   Arbitrary \TikZ-coordinates can be used. The following example
   demonstrates how abacuses are placed using $(coord)$-coordinates inside
   a \keyword{tikzpicture} environment. The example also shows that, by
-  default, the beads and runners in an abacus are half a unit apart.
+  default, the beads and runners in an abacus are less than half a unit
+  apart (see \option{bead sep} and \option{runner sep} for the precise
+  distances).
 
   \begin{example}{abacusCoords}
   \begin{tikzpicture}[add grid]

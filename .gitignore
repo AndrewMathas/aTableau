@@ -7,4 +7,5 @@ tests/.test_failures
 tests/*.pdf
 tests/*.tex
 tests/*.webp
+!tests/*-good.webp
 **-1.cpt

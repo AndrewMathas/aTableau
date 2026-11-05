@@ -1,6 +1,6 @@
 % ---------------------------------------------------------------------------
 % aTableau - Andrew Mathas (C) 2022-2026
-% Modified: 19:02 Friday, 02 October 2026
+% Modified: 13:35 Wednesday, 07 October 2026
 % ---------------------------------------------------------------------------
 %
 % A LaTeX package for symmetric group combinatorics:
@@ -4618,8 +4618,8 @@
       \IfNoValueTF {#1}
       {   % Wrap inside a tikzpicture environment, placing the picture at (0,0).
           % Checking for the existence of the \draw command is a proxy for
-          % determining whether we are inside a tikzpicture environment since
-          % it is only defined when we are
+          % determining whether we are inside a tikzpicture environment
+          % because it is only defined when we are
           \cs_if_exist:NT \draw { \msg_error:nn {aTableau} {inside-tikzpicture} }
 
           \__aTableau_set_origin:n {0,0}
@@ -4702,15 +4702,16 @@
 % ---------------------------------------------------------------------------
 % Public facing aTableau commands
 
+% set a flag that to whether beamer is loaded
 \IfClassLoadedTF{beamer}
   {\bool_set_true:N  \l__aTableau_beamer_bool}
   {\bool_set_false:N \l__aTableau_beamer_bool}
 
 % usage: \NewATableauCommand \Commmand {aTableau command name} {keys}
 % Define custom aTableau commands.  We could shorten the definition of this
-% command by having only one check of \l__aTableau_beamer_bool at the top, but
-% I prefer to keep the normal and beamer versions of each command close together
-% for easier comparison.
+% command by having only one check of \l__aTableau_beamer_bool at the top,
+% but I prefer to keep the normal and beamer versions of each command close
+% together for easier comparison.
 \NewDocumentCommand\NewATableauCommand{ mmm }
 {
     \str_case:nnF {#2}

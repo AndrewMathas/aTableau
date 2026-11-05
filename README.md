@@ -1,4 +1,5 @@
 [![version](https://img.shields.io/github/v/tag/AndrewMathas/aTableau?color=success&label=aTableau)](https://github.com/AndrewMathas/aTableau/releases/)
+[![LaTeX](https://img.shields.io/badge/LaTeX-008080?logo=latex&logoColor=fff&style=flat)](https://latex-project.org/)
 [![CTAN](https://img.shields.io/ctan/v/atableau?color=blue)](https://ctan.org/pkg/atableau)
 [![LPPL](https://img.shields.io/github/license/note286/xduts?style=flat-square)](https://www.latex-project.org/lppl/)
 ![GitHub Release Date](https://img.shields.io/github/release-date/AndrewMathas/atableau?label=released&color=red)
@@ -20,14 +21,14 @@ A LaTeX package for **symmetric group combinatorics**, with commands for:
 <img src="./aTableau_readme.webp" align="right" width="330" alt="aTableau example">
 
 ```latex
-\Tableau{1[circle,fill=red]23,45,6} 
-\Tabloid[french]{123,45,6} 
-\ShiftedTableau{123,45,6} 
-\YoungWall{*H0/0*H0/0,11,H2/2H~/2,1} 
+\Tableau{1[circle,fill=red]23,45,6}
+\Tabloid[french]{123,45,6}
+\ShiftedTableau{123,45,6}
+\YoungWall{*H0/0*H0/0,11,H2/2H~/2,1}
 \Abacus[traditional,framed]{3}{4^2,2,1^3,0}
-\Multitableau[russian]{12,45|37,6} 
+\Multitableau[russian]{12,45|37,6}
 \Abacus{3}{4_3,[bead=red]2_2,1_1}
-\RibbonTableau{(fill=Purple)14rcrc,*32c} 
+\RibbonTableau{(fill=Purple)14rcrc,*32c}
 \SkewTableau[australian]{2^2,1}{1*23,4*5,6}
 \Diagram[colours={black,white}]{4,3,3,1}
 ```
@@ -62,7 +63,6 @@ The package consists of:
 - compile_time - shell script for updating manual_times. Uses hyperfine
 - tests/test_atableau.py - python script that checks for changes in the examples from the manual
 - tests/atableau_example.cls - class file for testing examples from the manual
-
 
 ## Author
 

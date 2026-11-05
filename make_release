@@ -78,7 +78,7 @@ sty_value() { gsed -nE "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*([^,]*[^, ]).*
 
 # -- read metadata from the ini and style files ------------------------------
 
-# read metadata from tableau.ini
+# read metadata from atableau.ini
 ini_version=$(ini_value version)
 ini_version="${ini_version/-/.}"
 ini_date=$(ini_value release_date)
@@ -249,7 +249,7 @@ else
   fail "${bad_ref/were/are}"
 fi
 
-# check that the two examples tableauTikzpicture andtableauOverlay are
+# check that the two examples tableauTikzpicture and tableauOverlay are
 # on the same page of the manual (as there is an arrow between them)
 tikz_page=$(awk -F'[{}]' '/\\newlabel\{Ex:tableauTikzpicture\}/ {print $7; exit}' atableau.aux)
 overlay_page=$(awk -F'[{}]' '/\\newlabel\{Ex:tableauOverlay\}/ {print $7; exit}' atableau.aux)

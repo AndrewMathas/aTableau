@@ -2,13 +2,14 @@
   Compile times for the aTableau manual
 ==========================================
 
-These times give an indication of the relative compilation times for different
-aTableau versions, but they should not be taken too seriously because page
-length is only a crude proxy for the complexity of the package and the manual.
-Compilation times are depend on the computer used to compile the manual, its
-current load, and the atableau and TeXLive versions.
+  These times give an indication of the relative compilation times for
+  different aTableau versions, but they should not be taken too
+  seriously because compile time per page is only a crude proxy for the
+  complexity of the package and the manual. Compilation times depend on
+  the computer used to compile the manual, its current load, and the
+  aTableau and TeXLive versions.
 
-This file can be regenerated using: compile_time -a
+  This file can be regenerated using: compile_time -a
 
 Release date  Version  TeXLive  Pages  Time  s/page
 ---------------------------------------------------
