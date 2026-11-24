@@ -5,6 +5,11 @@
 
 # **aTableau** - Change log
 
+## Version 2.3.2 - 2026-?
+
+- Adds the `multi` to apply **aTableau** keys to component pictures in multishapes
+- Adds the `separator style` to apply TikZ styling to the separators between components in multishapes
+
 ## Version 2.3.1 - 2026-10-02
 
 - Adds the `bricked` key to allow Young bricks to be used in ordinary tableaux

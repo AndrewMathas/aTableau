@@ -1,6 +1,6 @@
 % ---------------------------------------------------------------------------
 % aTableau - Andrew Mathas (C) 2022-2026
-% Modified: 13:35 Wednesday, 07 October 2026
+% Modified: 18:26 Monday, 30 November 2026
 % ---------------------------------------------------------------------------
 %
 % A LaTeX package for symmetric group combinatorics:
@@ -196,6 +196,7 @@
 % aTableau variables
 % The default values are controlled by the aTableau keys
 
+\bool_new:N \l__aTableau_artifact_bool    % true if for artifact tagging
 \bool_new:N \l__aTableau_beamer_bool      % true if beamer is loaded
 \bool_new:N \l__aTableau_beta_numbers_bool% true if specifying beta numbers
 \bool_new:N \l__aTableau_border_bool      % true if drawing tableau border
@@ -214,6 +215,11 @@
 
 \clist_new:N \l__aTableau_adjacent_edges_clist  % list of possible adjacent edges in a ribbon
 
+\fp_new:N \g__aTableau_x_fp               % x-coordinate of the origin of the diagram
+\fp_new:N \g__aTableau_xmax_fp            % maximum x-coordinate for multidiagrams and multitableaux
+\fp_new:N \g__aTableau_y_fp               % y-coordinate of the origin of the diagram
+\fp_new:N \g__aTableau_ymax_fp            % maximum y-coordinate for multidiagrams and multitableaux
+\fp_new:N \g__aTableau_ymin_fp            % minimum y-coordinate for multidiagrams and multitableaux
 \fp_new:N \l__aTableau_abacus_bottom_fp   % row index of the bottom of the abacus
 \fp_new:N \l__aTableau_abacus_col_dx_fp   % change in x-coordinate between columns in an abacus
 \fp_new:N \l__aTableau_abacus_col_dy_fp   % change in y-coordinate between columns in an abacus
@@ -239,54 +245,51 @@
 \fp_new:N \l__aTableau_scriptscript_fp    % scaling when used as a subsubscript
 \fp_new:N \l__aTableau_separation_fp      % distance between multitableau
 \fp_new:N \l__aTableau_tick_length_fp     % half the length of the abacus ticks
-\fp_new:N \l__aTableau_x_fp               % x-coordinate of the origin of the diagram
 \fp_new:N \l__aTableau_xa_fp              % scratch x-coordinate of a node/bead
 \fp_new:N \l__aTableau_xb_fp              % scratch x-coordinate of a node/bead
 \fp_new:N \l__aTableau_xl_fp              % x-coordinate of a tableau node/bead
-\fp_new:N \l__aTableau_xmax_fp            % maximum x-coordinate for multidiagrams and multitableaux
 \fp_new:N \l__aTableau_xscale_fp          % scaling in the x-direction
-\fp_new:N \l__aTableau_xsep_fp            % x-coordinate difference to next separator for multishapes
-\fp_new:N \l__aTableau_y_fp               % y-coordinate of the origin of the diagram
 \fp_new:N \l__aTableau_ya_fp              % scratch y-coordinate of a node/bead
 \fp_new:N \l__aTableau_yb_fp              % scratch y-coordinate of a node/bead
 \fp_new:N \l__aTableau_yc_fp              % scratch y-coordinate of a node/bead
 \fp_new:N \l__aTableau_yd_fp              % scratch y-coordinate of a node/bead
 \fp_new:N \l__aTableau_yl_fp              % y-coordinate of a tableau node/bead
-\fp_new:N \l__aTableau_ymax_fp            % maximum y-coordinate for multidiagrams and multitableaux
-\fp_new:N \l__aTableau_ymin_fp            % minimum y-coordinate for multidiagrams and multitableaux
 \fp_new:N \l__aTableau_yscale_fp          % scaling in the y-direction
 
+\int_new:N \g__aTableau_component_int     % component in multidiagrams and tableaux
 \int_new:N \l__aTableau_beads_int         % number of beads on the abacus
+\int_new:N \l__aTableau_c_int             % scratch column counter
 \int_new:N \l__aTableau_charge_int        % charge for current component
 \int_new:N \l__aTableau_col_int           % current column index
-\int_new:N \l__aTableau_c_int             % scratch column counter
 \int_new:N \l__aTableau_cols_int          % number of columns in a multitableau/abacus
-\int_new:N \l__aTableau_component_int     % component in multidiagrams and tableaux
 \int_new:N \l__aTableau_e_int             % quantum characteristic
-\int_new:N \l__aTableau_row_int           % current row index
 \int_new:N \l__aTableau_r_int             % scratch row counter
+\int_new:N \l__aTableau_row_int           % current row index
 \int_new:N \l__aTableau_rows_int          % number of rows in abacus
 
 \prop_new:N \l__aTableau_colour_theme_prop% colour theme specifications
 \prop_new:N \l__aTableau_ribbon_prop      % border paths in a ribbon (no speed difference using \prop_new_linked:N)
 
+\seq_new:N \g__aTableau_charge_seq        % sequences of charges = residue/content offset
+\seq_new:N \g__aTableau_xsep_seq          % x-coordinates separators for multishapes
 \seq_new:N \l__aTableau_bead_shape_seq    % destructible working copy of shape_seq for the bead-drawing loop
 \seq_new:N \l__aTableau_bead_styles_seq   % destructible working copy of styles_seq for the bead-drawing loop
 \seq_new:N \l__aTableau_bead_texts_seq    % destructible working copy of texts_seq for the bead-drawing loop
-\seq_new:N \l__aTableau_charge_seq        % sequences of charges = residue/content offset
 \seq_new:N \l__aTableau_colours_seq       % tableau fill colours
 \seq_new:N \l__aTableau_component_seq     % multipartition
 \seq_new:N \l__aTableau_conjugate_seq     % conjugate partition
 \seq_new:N \l__aTableau_conjugate_work_seq% destructible working copy used by \__aTableau_compute_conjugate_partition:N
+\seq_new:N \l__aTableau_cover_seq         % the inner partition for the cover shape
 \seq_new:N \l__aTableau_dotted_cols_seq   % columns with dots
 \seq_new:N \l__aTableau_dotted_rows_seq   % rows with dots
-\seq_new:N \l__aTableau_cover_seq         % the inner partition for the cover shape
+\seq_new:N \l__aTableau_multicover_seq    % a sequence of cover partitions for multi shapes
 \seq_new:N \l__aTableau_multidotted_cols_seq % sequence of dotted columns for multi shapes
 \seq_new:N \l__aTableau_multidotted_rows_seq % sequence of dotted rows for multi shapes
-\seq_new:N \l__aTableau_multicover_seq    % a sequence of cover partitions for multi shapes
+\seq_new:N \l__aTableau_multikeys_seq     % a sequence of keys to apply to a component of a multi shapes
 \seq_new:N \l__aTableau_multilabel_seq    % a sequence of labels for multi shapes
 \seq_new:N \l__aTableau_multipaths_seq    % a sequence of ribbon paths for multi shapes
 \seq_new:N \l__aTableau_multiribbons_seq  % a sequence of ribbon for multi shapes
+\seq_new:N \l__aTableau_multisep_style_seq % a sequence of separator styles for multi shapes
 \seq_new:N \l__aTableau_multiskew_seq     % a sequence of skew partitions for multi shapes
 \seq_new:N \l__aTableau_multisnobs_seq    % a sequence of snobs for multi shapes
 \seq_new:N \l__aTableau_rcs_seq           % ribbon row, column indices and dummy sequence for abacuses
@@ -297,11 +300,11 @@
 \seq_new:N \l__aTableau_styles_seq        % ribbon/bead styles
 \seq_new:N \l__aTableau_texts_seq         % ribbon/bead texts
 \seq_new:N \l__aTableau_xoffsets_seq      % x-offsets for the (1,1)-nodes in a multi-tableau
-\seq_new:N \l__aTableau_xsep_seq          % x-coordinates separators for multishapes
 \seq_new:N \l__aTableau_yoffsets_seq      % t-offsets for the (1,1)-nodes in a multi-tableau
 
 \tl_new:N \l__aTableau_abacus_bottom_tl   % specifies the bottom of the abacus
 \tl_new:N \l__aTableau_abacus_top_tl      % specifies the top of the abacus
+\tl_new:N \l__aTableau_alt_tl             % alt text for tagging
 \tl_new:N \l__aTableau_bead_font_tl       % font for abacus beads
 \tl_new:N \l__aTableau_bead_shape_tl      % shape of abacus beads
 \tl_new:N \l__aTableau_bead_text_tl       % text colour of abacus beads
@@ -321,19 +324,20 @@
 \tl_new:N \l__aTableau_cover_border_tl    % cover border colour
 \tl_new:N \l__aTableau_empty_tl           % symbol for empty tableau/diagram in a multi tableau/diagram
 \tl_new:N \l__aTableau_entries_tl         % custom entries in tableau
+\tl_new:N \l__aTableau_ground_state_tl    % the ground state colour for Young walls
 \tl_new:N \l__aTableau_inner_tl           % colour of tableau inner walls
+\tl_new:N \l__aTableau_keys_tl            % keys to apply in the current component of a multishape
 \tl_new:N \l__aTableau_label_tl           % a label to print on a tableau/diagram
 \tl_new:N \l__aTableau_left_delimiter_tl  % the left delimiter for multitableau and multidiagrams
-\tl_new:N \l__aTableau_ground_state_tl    % the ground state colour for Young walls
 \tl_new:N \l__aTableau_multiprefix_tl     % intermediate prefix used when constructing multinode names
 \tl_new:N \l__aTableau_name_tl            % name of a tableau node
 \tl_new:N \l__aTableau_outer_tl           % colour of tableau outer walls
 \tl_new:N \l__aTableau_path_box_tl        % node for ribbon paths
 \tl_new:N \l__aTableau_paths_tl           % ribbon paths to add to tableau/diagram
 \tl_new:N \l__aTableau_prefix_tl          % prefix for node names
-\tl_new:N \l__aTableau_ribbon_box_tl      % box entry for ribbons
 \tl_new:N \l__aTableau_ribbon_a_tl        % a corner on a cell being added to a ribbon
 \tl_new:N \l__aTableau_ribbon_b_tl        % a corner on a cell being added to a ribbon
+\tl_new:N \l__aTableau_ribbon_box_tl      % box entry for ribbons
 \tl_new:N \l__aTableau_ribbon_c_tl        % a corner on a cell being added to a ribbon
 \tl_new:N \l__aTableau_ribbon_d_tl        % a corner on a cell being added to a ribbon
 \tl_new:N \l__aTableau_ribbon_path_tl     % a ribbon in the ribbon tableau
@@ -343,6 +347,7 @@
 \tl_new:N \l__aTableau_right_delimiter_tl % the right delimiter for multitableau and multidiagrams
 \tl_new:N \l__aTableau_runner_tl          % abacus runner colour
 \tl_new:N \l__aTableau_separator_fg_tl    % foreground colour of the separator
+\tl_new:N \l__aTableau_sep_style_tl       % TikZ style for the separator between the components of a multishape
 \tl_new:N \l__aTableau_separator_tl       % the separator between multitableau: | or , or ...
 \tl_new:N \l__aTableau_shading_tl         % the type of shading to use for the abacus beads
 \tl_new:N \l__aTableau_show_tl            % automatic tableau/bead labelling
@@ -573,13 +578,14 @@
     separatorLine/.style = {
         thick,
         draw = \l__aTableau_separator_fg_tl,
+        \l__aTableau_sep_style_tl
     },
     % Delimiters around multitableaux and multidiagrams. To change the colour
     % of the delimiters we need to use \path[aTableau/delimiterPath] (x,y) node...
     delimiter/.style = {
         align = center,
         inner~sep = 0pt,
-        minimum~height = \fp_use:N\l__aTableau_ymax_fp cm,
+        minimum~height = \fp_use:N\g__aTableau_ymax_fp cm,
     },
     % hack to set the colour
     delimiterPath/.style = {
@@ -899,7 +905,7 @@
     \tl_set:Nn \l__aTableau_right_delimiter_tl #2
 }
 
-% usage: \__aTableau_set_multi_seq_key:nn {name} {value}
+% usage: \__aTableau_set_multi_shape_key:nn {name} {value}
 % Set up a partition for keys used with multishapes
 \cs_new_protected:Npn \__aTableau_set_multi_shape_key:nn #1 #2
 {
@@ -958,8 +964,8 @@
 % ---------------------------------------------------------------------------
 % command variants
 
-\cs_generate_variant:Nn \fp_add:Nn {NV}
-\cs_generate_variant:Nn \fp_set:Nn {Ne}
+\cs_generate_variant:Nn \fp_gadd:Nn {NV}
+\cs_generate_variant:Nn \fp_gset:Nn {Ne}
 \cs_generate_variant:Nn \int_compare:nNnT {oNnT}
 \cs_generate_variant:Nn \int_set:Nn {No}
 \cs_generate_variant:Nn \seq_put_right:Nn {Nx}
@@ -1593,7 +1599,7 @@
         \tl_set:Nn \l_tmpb_tl {,}
     }
     \tl_build_end:N \l__aTableau_entries_tl
-    \seq_put_right:No \l__aTableau_charge_seq {\int_use:N\l__aTableau_r_int}
+    \seq_gput_right:No \g__aTableau_charge_seq {\int_use:N\l__aTableau_r_int}
 }
 
 % usage: \__aTableau_shape_to_hooks:N {partition_seq}
@@ -1806,6 +1812,15 @@
         \int_set:No \l__aTableau_col_int { 0\seq_item:NV \l__aTableau_shape_seq \l__aTableau_row_int } % mu_row
         \int_set:No \l__aTableau_c_int   { 0\seq_item:NV \l__aTableau_shape_seq \l__aTableau_r_int }   % mu_r
 
+        % If the first dotted row is empty, as in {{1},{2},,{3}}, then use the
+        % length of the row above it so that b is on the boundary of the tableau
+        \bool_if:nT { \int_compare_p:nNn {\l__aTableau_col_int} = {0}
+                   && \int_compare_p:nNn {\l__aTableau_row_int} > {1} }
+        {
+          \int_set:No \l__aTableau_col_int
+            { 0\seq_item:Nn \l__aTableau_shape_seq {\l__aTableau_row_int-1} } % mu_{row-1}
+        }
+
         % shift in col-direction
         \fp_set:Nn \l__aTableau_xa_fp {\l__aTableau_box_col_dx_fp}
         \fp_set:Nn \l__aTableau_ya_fp {\l__aTableau_box_col_dy_fp}
@@ -1845,19 +1860,19 @@
         \int_decr:N \l__aTableau_row_int
         \int_decr:N \l__aTableau_r_int
         \draw[aTableau/dottedLine]
-          (\fp_eval:n{\l__aTableau_x_fp+\l_tmpa_int*\l__aTableau_xa_fp+\l__aTableau_row_int*\l__aTableau_xb_fp},
-           \fp_eval:n{\l__aTableau_y_fp+\l_tmpa_int*\l__aTableau_ya_fp+\l__aTableau_row_int*\l__aTableau_yb_fp})
-           --(\fp_eval:n{\l__aTableau_x_fp+\l_tmpb_int*\l__aTableau_xa_fp+\l__aTableau_r_int*\l__aTableau_xb_fp},
-              \fp_eval:n{\l__aTableau_y_fp+\l_tmpb_int*\l__aTableau_ya_fp+\l__aTableau_r_int*\l__aTableau_yb_fp})
+          (\fp_eval:n{\g__aTableau_x_fp+\l_tmpa_int*\l__aTableau_xa_fp+\l__aTableau_row_int*\l__aTableau_xb_fp},
+           \fp_eval:n{\g__aTableau_y_fp+\l_tmpa_int*\l__aTableau_ya_fp+\l__aTableau_row_int*\l__aTableau_yb_fp})
+           --(\fp_eval:n{\g__aTableau_x_fp+\l_tmpb_int*\l__aTableau_xa_fp+\l__aTableau_r_int*\l__aTableau_xb_fp},
+              \fp_eval:n{\g__aTableau_y_fp+\l_tmpb_int*\l__aTableau_ya_fp+\l__aTableau_r_int*\l__aTableau_yb_fp})
         ;
 
         \bool_if:nT { \int_compare_p:nNn {\l_tmpa_int}>{0} && \l__aTableau_skew_border_bool }
         {
           \draw[aTableau/dottedLine,draw=\l__aTableau_skew_border_tl]
-            (\fp_eval:n{\l__aTableau_x_fp+\l__aTableau_row_int*\l__aTableau_xb_fp},
-             \fp_eval:n{\l__aTableau_y_fp+\l__aTableau_row_int*\l__aTableau_yb_fp})
-            --(\fp_eval:n{\l__aTableau_x_fp+\l__aTableau_r_int*\l__aTableau_xb_fp},
-               \fp_eval:n{\l__aTableau_y_fp+\l__aTableau_r_int*\l__aTableau_yb_fp})
+            (\fp_eval:n{\g__aTableau_x_fp+\l__aTableau_row_int*\l__aTableau_xb_fp},
+             \fp_eval:n{\g__aTableau_y_fp+\l__aTableau_row_int*\l__aTableau_yb_fp})
+            --(\fp_eval:n{\g__aTableau_x_fp+\l__aTableau_r_int*\l__aTableau_xb_fp},
+               \fp_eval:n{\g__aTableau_y_fp+\l__aTableau_r_int*\l__aTableau_yb_fp})
           ;
         }
     }
@@ -1946,19 +1961,19 @@
         \int_decr:N \l__aTableau_col_int
         \int_decr:N \l__aTableau_c_int
         \draw[aTableau/dottedLine]
-          (\fp_eval:n{\l__aTableau_x_fp+\l_tmpa_int*\l__aTableau_xb_fp+\l__aTableau_col_int*\l__aTableau_xa_fp},
-           \fp_eval:n{\l__aTableau_y_fp+\l_tmpa_int*\l__aTableau_yb_fp+\l__aTableau_col_int*\l__aTableau_ya_fp})
-           --(\fp_eval:n{\l__aTableau_x_fp+\l_tmpb_int*\l__aTableau_xb_fp+\l__aTableau_c_int*\l__aTableau_xa_fp},
-              \fp_eval:n{\l__aTableau_y_fp+\l_tmpb_int*\l__aTableau_yb_fp+\l__aTableau_c_int*\l__aTableau_ya_fp})
+          (\fp_eval:n{\g__aTableau_x_fp+\l_tmpa_int*\l__aTableau_xb_fp+\l__aTableau_col_int*\l__aTableau_xa_fp},
+           \fp_eval:n{\g__aTableau_y_fp+\l_tmpa_int*\l__aTableau_yb_fp+\l__aTableau_col_int*\l__aTableau_ya_fp})
+           --(\fp_eval:n{\g__aTableau_x_fp+\l_tmpb_int*\l__aTableau_xb_fp+\l__aTableau_c_int*\l__aTableau_xa_fp},
+              \fp_eval:n{\g__aTableau_y_fp+\l_tmpb_int*\l__aTableau_yb_fp+\l__aTableau_c_int*\l__aTableau_ya_fp})
         ;
 
         \bool_if:nT { \int_compare_p:nNn {\l_tmpa_int}>{0} && \l__aTableau_skew_border_bool }
         {
           \draw[aTableau/dottedLine,draw=\l__aTableau_skew_border_tl]
-            (\fp_eval:n{\l__aTableau_x_fp+\l__aTableau_col_int*\l__aTableau_xa_fp},
-             \fp_eval:n{\l__aTableau_y_fp+\l__aTableau_col_int*\l__aTableau_ya_fp})
-            --(\fp_eval:n{\l__aTableau_x_fp+\l__aTableau_c_int*\l__aTableau_xa_fp},
-               \fp_eval:n{\l__aTableau_y_fp+\l__aTableau_c_int*\l__aTableau_ya_fp})
+            (\fp_eval:n{\g__aTableau_x_fp+\l__aTableau_col_int*\l__aTableau_xa_fp},
+             \fp_eval:n{\g__aTableau_y_fp+\l__aTableau_col_int*\l__aTableau_ya_fp})
+            --(\fp_eval:n{\g__aTableau_x_fp+\l__aTableau_c_int*\l__aTableau_xa_fp},
+               \fp_eval:n{\g__aTableau_y_fp+\l__aTableau_c_int*\l__aTableau_ya_fp})
           ;
         }
     }
@@ -1979,8 +1994,8 @@
 \cs_new_protected:Nn \__aTableau_draw_label:
 {
    % determine where the label should be attached, which is the (1,1)-box by default
-   \fp_set_eq:NN \l__aTableau_xa_fp \l__aTableau_x_fp
-   \fp_set_eq:NN \l__aTableau_ya_fp \l__aTableau_y_fp
+   \fp_set_eq:NN \l__aTableau_xa_fp \g__aTableau_x_fp
+   \fp_set_eq:NN \l__aTableau_ya_fp \g__aTableau_y_fp
    \bool_if:nF { \seq_if_empty_p:N \l__aTableau_skew_seq || \l__aTableau_skew_border_bool }
    {   % attach label to the (1,skew_1)-box
        \tl_set:Nn \l_tmpa_tl { 0\seq_item:Nn \l__aTableau_skew_seq {1} }
@@ -2161,16 +2176,16 @@
     \bool_if:NT \l__aTableau_cover_boxes_bool  {
       % covering boxes have an in-built shift in their styling, so any
       % changes to ymin and ymax need to be adjusted by the inverse shift
-      \fp_set_eq:NN \l__aTableau_yc_fp \l__aTableau_ymin_fp
-      \fp_set_eq:NN \l__aTableau_yd_fp \l__aTableau_ymax_fp
+      \fp_set_eq:NN \l__aTableau_yc_fp \g__aTableau_ymin_fp
+      \fp_set_eq:NN \l__aTableau_yd_fp \g__aTableau_ymax_fp
       \seq_if_empty:NF \l__aTableau_cover_seq { \__aTableau_draw_cover_boxes: }
-      \fp_compare:nNnT \l__aTableau_ymin_fp < \l__aTableau_yc_fp
+      \fp_compare:nNnT \g__aTableau_ymin_fp < \l__aTableau_yc_fp
       {
-        \fp_set:Nn \l__aTableau_ymin_fp {\l__aTableau_ymin_fp-\l__aTableau_box_row_dy_fp+\l__aTableau_box_col_dy_fp}
+        \fp_gset:Nn \g__aTableau_ymin_fp {\g__aTableau_ymin_fp-\l__aTableau_box_row_dy_fp+\l__aTableau_box_col_dy_fp}
       }
-      \fp_compare:nNnT \l__aTableau_ymax_fp > \l__aTableau_yd_fp
+      \fp_compare:nNnT \g__aTableau_ymax_fp > \l__aTableau_yd_fp
       {
-        \fp_set:Nn \l__aTableau_ymax_fp {\l__aTableau_ymax_fp+\l__aTableau_box_row_dy_fp+\l__aTableau_box_col_dy_fp}
+        \fp_gset:Nn \g__aTableau_ymax_fp {\g__aTableau_ymax_fp+\l__aTableau_box_row_dy_fp+\l__aTableau_box_col_dy_fp}
       }
     }
 
@@ -2208,15 +2223,15 @@
 \cs_new_protected:Npn \__aTableau_update_multi_extrema:n #1
 {
     % adjust xmax, ymin and ymax for multishapes
-    \fp_set:Nn \l__aTableau_xmax_fp { max(\l__aTableau_xmax_fp, \fp_use:c{l__aTableau_x#1_fp}) }
-    \fp_set:Nn \l__aTableau_ymax_fp { max(\l__aTableau_ymax_fp, \fp_use:c{l__aTableau_y#1_fp}) }
-    \fp_set:Nn \l__aTableau_ymin_fp { min(\l__aTableau_ymin_fp, \fp_use:c{l__aTableau_y#1_fp}) }
+    \fp_gset:Nn \g__aTableau_xmax_fp { max(\g__aTableau_xmax_fp, \fp_use:c{l__aTableau_x#1_fp}) }
+    \fp_gset:Nn \g__aTableau_ymax_fp { max(\g__aTableau_ymax_fp, \fp_use:c{l__aTableau_y#1_fp}) }
+    \fp_gset:Nn \g__aTableau_ymin_fp { min(\g__aTableau_ymin_fp, \fp_use:c{l__aTableau_y#1_fp}) }
 }
 
 \cs_new_protected:Npn \__aTableau_update_xmax:n #1
 {
     % adjust xmax for multishapes
-    \fp_set:Nn \l__aTableau_xmax_fp { max(\l__aTableau_xmax_fp, \fp_use:c{l__aTableau_x#1_fp}) }
+    \fp_gset:Nn \g__aTableau_xmax_fp { max(\g__aTableau_xmax_fp, \fp_use:c{l__aTableau_x#1_fp}) }
 }
 
 % By default, we do not update ymin, ymax and xmax. This only happens for multishapes
@@ -2232,8 +2247,8 @@
 \cs_new_protected:Npn \__aTableau_set_box_coordinates_normal:nnn #1 #2 #3
 {
     \tl_set:Nx \l__aTableau_name_tl {\l__aTableau_prefix_tl-\int_eval:n{1+#2}-\int_eval:n {1+#3}}
-    \fp_set:cn {l__aTableau_x#1_fp} {\l__aTableau_x_fp+(0.5+#2)*\l__aTableau_box_row_dx_fp+(0.5+(#3)*\l__aTableau_reverse_fp+(#2)*\l__aTableau_pyramid_fp)*\l__aTableau_box_col_dx_fp }
-    \fp_set:cn {l__aTableau_y#1_fp} {\l__aTableau_y_fp+(0.5+#2)*\l__aTableau_box_row_dy_fp+(0.5+(#3)*\l__aTableau_reverse_fp+(#2)*\l__aTableau_pyramid_fp)*\l__aTableau_box_col_dy_fp }
+    \fp_set:cn {l__aTableau_x#1_fp} {\g__aTableau_x_fp+(0.5+#2)*\l__aTableau_box_row_dx_fp+(0.5+(#3)*\l__aTableau_reverse_fp+(#2)*\l__aTableau_pyramid_fp)*\l__aTableau_box_col_dx_fp }
+    \fp_set:cn {l__aTableau_y#1_fp} {\g__aTableau_y_fp+(0.5+#2)*\l__aTableau_box_row_dy_fp+(0.5+(#3)*\l__aTableau_reverse_fp+(#2)*\l__aTableau_pyramid_fp)*\l__aTableau_box_col_dy_fp }
 %   \__aTableau_debug:n {~-~#1-box~coordinates:~\l__aTableau_name_tl~=~(\fp_use:c{l__aTableau_x#1_fp},~\fp_use:c{l__aTableau_y#1_fp})}
     \__aTableau_update_extrema:n #1
 }
@@ -2247,8 +2262,8 @@
 \cs_new_protected:Npn \__aTableau_set_box_coordinates_conjugate:nnn #1 #2 #3
 {
     \tl_set:Nx \l__aTableau_name_tl {\l__aTableau_prefix_tl-\int_eval:n{1+#3}-\int_eval:n {1+#2}}
-    \fp_set:cn {l__aTableau_x#1_fp} {\l__aTableau_x_fp+(0.5+#3)*\l__aTableau_box_row_dx_fp+(0.5+(#2)*\l__aTableau_reverse_fp)*\l__aTableau_box_col_dx_fp }
-    \fp_set:cn {l__aTableau_y#1_fp} {\l__aTableau_y_fp+(0.5+#3)*\l__aTableau_box_row_dy_fp+(0.5+(#2)*\l__aTableau_reverse_fp)*\l__aTableau_box_col_dy_fp }
+    \fp_set:cn {l__aTableau_x#1_fp} {\g__aTableau_x_fp+(0.5+#3)*\l__aTableau_box_row_dx_fp+(0.5+(#2)*\l__aTableau_reverse_fp)*\l__aTableau_box_col_dx_fp }
+    \fp_set:cn {l__aTableau_y#1_fp} {\g__aTableau_y_fp+(0.5+#3)*\l__aTableau_box_row_dy_fp+(0.5+(#2)*\l__aTableau_reverse_fp)*\l__aTableau_box_col_dy_fp }
     \__aTableau_update_extrema:n #1
 %   \__aTableau_debug:n {~-~conjugate~box~coordinates:~\l__aTableau_name_tl~=~(\fp_use:c{l__aTableau_x#1_fp},~\fp_use:c{l__aTableau_y#1_fp})}
 }
@@ -2267,8 +2282,8 @@
 \cs_new_protected:Npn \__aTableau_set_bead_coordinates:nnn #1 #2 #3
 {
     \tl_set:Nx \l__aTableau_name_tl {\l__aTableau_prefix_tl-\fp_to_int:n{#2}-\fp_to_int:n{#3}}
-    \fp_set:cn {l__aTableau_x#1_fp} {\l__aTableau_x_fp+((#2+\l__aTableau_abacus_top_fp)*\l__aTableau_abacus_row_dx_fp+(#3)*\l__aTableau_abacus_col_dx_fp)*\l__aTableau_abacus_wd_fp }
-    \fp_set:cn {l__aTableau_y#1_fp} {\l__aTableau_y_fp+((#2+\l__aTableau_abacus_top_fp)*\l__aTableau_abacus_row_dy_fp+(#3)*\l__aTableau_abacus_col_dy_fp)*\l__aTableau_abacus_ht_fp }
+    \fp_set:cn {l__aTableau_x#1_fp} {\g__aTableau_x_fp+((#2+\l__aTableau_abacus_top_fp)*\l__aTableau_abacus_row_dx_fp+(#3)*\l__aTableau_abacus_col_dx_fp)*\l__aTableau_abacus_wd_fp }
+    \fp_set:cn {l__aTableau_y#1_fp} {\g__aTableau_y_fp+((#2+\l__aTableau_abacus_top_fp)*\l__aTableau_abacus_row_dy_fp+(#3)*\l__aTableau_abacus_col_dy_fp)*\l__aTableau_abacus_ht_fp }
 %   \__aTableau_debug:n {~-~bead~coordinates:~\l__aTableau_name_tl~=~(\fp_use:c{l__aTableau_x#1_fp},~\fp_use:c{l__aTableau_y#1_fp})}
 }
 
@@ -2409,7 +2424,10 @@
 % Draw a multitableau or multidiagram. Most of the work is in calculating the
 % x-coordinates of the origins and each diagram, their separators and the
 % maximal y-coordinates, for drawing the delimiters. We also need to set
-% various keys for the components, so that they work correctly.
+% various keys for the components, so that they work correctly. The
+% sequence \g__aTableau_charge_seq is used to surreptitiously pass
+% data between the various entries=... keys, which is why it is a global
+% variable.
 \cs_new_protected:Npn \__aTableau_draw_multishape:n #1
 {
     % save the prefix name so that we can modify it
@@ -2419,186 +2437,188 @@
     \bool_if:NT \l__aTableau_conjugate_bool { \seq_reverse:N \l__aTableau_component_seq }
 
     % reset the variables that we need
-    \int_zero:N \l__aTableau_component_int % component index
+    \int_gzero:N \g__aTableau_component_int % component index
 
     % We will increment x_fp to give the origins of the component diagrams.
     % For now we record the position of the x-coordinates of the left brace,
     % which will be placed after the diagrams have been drawn we first have to
     % determine their height.
-    \seq_clear:N \l__aTableau_xsep_seq
-    \seq_put_right:Nx \l__aTableau_xsep_seq {\fp_to_decimal:N\l__aTableau_x_fp}
+    \seq_gclear:N \g__aTableau_xsep_seq
+    \seq_gput_right:Nx \g__aTableau_xsep_seq {\fp_to_decimal:N\g__aTableau_x_fp}
 
     % keep track of min/max y-coordinates used and max x-coordinate
-    \fp_set_eq:NN \l__aTableau_xmax_fp \l__aTableau_x_fp
-    \fp_set:Nn \l__aTableau_ymax_fp {\l__aTableau_y_fp + \l__aTableau_box_row_dy_fp/2} % middle of box
-    \fp_set_eq:NN \l__aTableau_ymin_fp \l__aTableau_ymax_fp
+    \fp_gset_eq:NN \g__aTableau_xmax_fp \g__aTableau_x_fp
+    \fp_gset:Nn \g__aTableau_ymax_fp {\g__aTableau_y_fp + \l__aTableau_box_row_dy_fp/2} % middle of box
+    \fp_gset_eq:NN \g__aTableau_ymin_fp \g__aTableau_ymax_fp
 
     \seq_map_inline:Nn \l__aTableau_component_seq
     {
-        % increment component and set prefix, charge, skew, ribbons and snobs
-        \int_incr:N \l__aTableau_component_int
+        \group_begin: % start a new group since the multi key can change the settings
 
-        % update ymin, ymax and xmax (re-enable each time as this is disabled when placing ribbons)
-        \fp_compare:nNnTF {\l__aTableau_rows_fp} = {0}
-        { \cs_set_eq:NN \__aTableau_update_extrema:n \__aTableau_update_multi_extrema:n } % update xmax, ymin, ymax
-        { \cs_set_eq:NN \__aTableau_update_extrema:n \__aTableau_update_xmax:n }  % update only xmax
+            % increment component and set prefix, charge, skew, ribbons and snobs
+            \int_gincr:N \g__aTableau_component_int
 
-        % change the node prefix to include the component index
-        \tl_set:No \l__aTableau_prefix_tl {\l__aTableau_multiprefix_tl-\int_use:N\l__aTableau_component_int}
+            % update ymin, ymax and xmax (re-enable each time as this is disabled when placing ribbons)
+            \fp_compare:nNnTF {\l__aTableau_rows_fp} = {0}
+            { \cs_set_eq:NN \__aTableau_update_extrema:n \__aTableau_update_multi_extrema:n } % update xmax, ymin, ymax
+            { \cs_set_eq:NN \__aTableau_update_extrema:n \__aTableau_update_xmax:n }  % update only xmax
 
-        % charge defaults to zero if not set
-        \int_set:Nn \l__aTableau_charge_int {0\seq_item:NV \l__aTableau_charge_seq \l__aTableau_component_int}
+            % change the node prefix to include the component index
+            \tl_set:No \l__aTableau_prefix_tl {\l__aTableau_multiprefix_tl-\int_use:N\g__aTableau_component_int}
 
-        % set the multi-component sequence keys from the corresponding multi sequence
-        \clist_map_inline:nn {dotted_rows, dotted_cols}
-        {
-          % if multi####1 is empty then clear the ####1 sequence, otherwise set it equal to component value
-          \seq_if_empty:cTF {l__aTableau_multi####1_seq}
-          { \seq_clear:c {l__aTableau_####1_seq} }
-          {
-              \tl_set:Nx \l_tmpb_tl {\seq_item:cV {l__aTableau_multi####1_seq} \l__aTableau_component_int}
-              \seq_set_from_clist:co {l__aTableau_####1_seq} {\l_tmpb_tl}
-          }
-        }
+            % charge defaults to zero if not set
+            \int_set:Nn \l__aTableau_charge_int {0\seq_item:NV \g__aTableau_charge_seq \g__aTableau_component_int}
 
-        % set the multi-component tl-keys from the corresponding multi sequence
-        \clist_map_inline:nn {label, paths, ribbons, snobs}
-        {
-          % if multi####1 is empty then clear the ####1 sequence, otherwise set it equal to component value
-          \seq_if_empty:cTF {l__aTableau_multi####1_seq}
-          { \seq_clear:c {l__aTableau_####1_seq} }
-          {
-              \tl_set:Nx \l_tmpb_tl {\seq_item:cV {l__aTableau_multi####1_seq} \l__aTableau_component_int}
-              \tl_set:cV {l__aTableau_####1_tl} \l_tmpb_tl
-          }
-        }
-
-        % cover and skew are handled separately because they use set_partition
-        \clist_map_inline:nn {cover, skew}
-        {
-            \seq_if_empty:cTF {l__aTableau_multi####1_seq}
-            { \seq_clear:c {l__aTableau_####1_seq} }
+            % apply the multi key settings
+            \seq_if_empty:NF \l__aTableau_multikeys_seq
             {
-                \tl_set:Nx \l_tmpb_tl {\seq_item:cV {l__aTableau_multi####1_seq} \l__aTableau_component_int}
-                \__aTableau_set_partition:nV {####1} \l_tmpb_tl
+                  \tl_set:Nx \l_tmpb_tl {\seq_item:NV \l__aTableau_multikeys_seq \g__aTableau_component_int}
+                  \tl_set:NV \l__aTableau_keys_tl \l_tmpb_tl
             }
-        }
+            \keys_set:nV { aTableau } \l__aTableau_keys_tl
 
-        % determine the coordinates for the diagram/tableau
-        %  - \l__aTableau_c_int: number of columns in first row
-        %  - \l__aTableau_r_int: number of rows in components
-        \bool_if:nTF { \str_if_empty_p:n {##1} || \str_if_eq_p:nn {##1} {...} }
-        {
-          \int_set:Nn \l__aTableau_c_int {1}
-          \int_set:Nn \l__aTableau_r_int {1}
-        }
-        {
-            % the component is nonempty
-            \tl_if_eq:nnTF {#1} {diagram}
+            % set the multi-component sequence keys from the corresponding multi sequence
+            \clist_map_inline:nn {dotted_rows, dotted_cols}
             {
-              \__aTableau_set_partition:nn {shape} {##1}
-              \int_set:No \l__aTableau_c_int {\seq_item:Nn \l__aTableau_shape_seq {1}+0\seq_item:Nn \l__aTableau_skew_seq {1}}
-
-              % set r_int equal to the number of nonzero rows in shape_seq
-              \int_set:No \l__aTableau_r_int { \seq_count:N \l__aTableau_shape_seq }
-            }
-            { % coordinates for tableaux
-              \seq_set_from_clist:Nn \l_tmpa_seq {##1}
-              \int_set:No \l__aTableau_c_int {0\seq_item:Nn \l__aTableau_skew_seq {1}} % initialise to skew length
-              \tl_set:Nx \l_tmpc_tl {\seq_item:Nn \l_tmpa_seq {1}} % first row of tableau
-              \__aTableau_count_row:x \l_tmpc_tl % length of first row + skew
-
-              % set r_int equal to the number of nonzero rows in shape_seq
-              \int_set:No \l__aTableau_r_int { \seq_count:N \l_tmpa_seq }
-            }
-        }
-
-        % now that we have the coordinates we need, we compute the
-        % x-coordinates of the diagram origin and the separators
-
-        % need to switch for conjugate partitions
-        \bool_if:NTF \l__aTableau_conjugate_bool
-        { % conjugating
-            % the origin is c * col_dx units from the separator + xoffset
-            \fp_add:Nn \l__aTableau_x_fp
-            {
-                abs(\l__aTableau_c_int*\l__aTableau_box_row_dx_fp) % number of columns
-                + 0\seq_item:NV \l__aTableau_xoffsets_seq \l__aTableau_component_int  % x-offset
-            }
-            % the next separator is r*row_dx units from the origin
-            \fp_set:Nn \l__aTableau_xsep_fp
-            {
-                abs(\l__aTableau_r_int*\l__aTableau_box_col_dx_fp)
-                + \l__aTableau_separation_fp
-            }
-
-            % compute maximum height of the diagram
-            \fp_set:Nn \l__aTableau_yb_fp
-            {
-                \l__aTableau_c_int*\l__aTableau_box_row_dy_fp
-                  + \l__aTableau_r_int*abs(\l__aTableau_box_col_dy_fp)
-                  + 0\seq_item:NV \l__aTableau_yoffsets_seq \l__aTableau_component_int
-            }
-        }
-        {   % not conjugating
-            % the origin is r * row_dx units from the separator + xoffset
-            \fp_add:Nn \l__aTableau_x_fp
-            {
-                abs(\l__aTableau_r_int*\l__aTableau_box_row_dx_fp) % number of columns
-                + 0\seq_item:NV \l__aTableau_xoffsets_seq \l__aTableau_component_int  % x-offset
-            }
-            % the next separator is is c * col_dx units from the origin
-            \fp_set:Nn \l__aTableau_xsep_fp
-            {
-                abs(\l__aTableau_c_int*\l__aTableau_box_col_dx_fp) % number of columns
-                + \l__aTableau_separation_fp
-            }
-            % compute maximum height of the diagram
-            \fp_set:Nn \l__aTableau_yb_fp
-            {
-                \l__aTableau_r_int*\l__aTableau_box_row_dy_fp
-                  + \l__aTableau_c_int*\l__aTableau_box_col_dy_fp
-                  + 0\seq_item:NV \l__aTableau_yoffsets_seq \l__aTableau_component_int
-             }
-        }
-
-        % Having determined the positions of the diagram origins and separators, we are ready to draw the diagram
-        % First set the y-coordinate for the origin of the current component
-        \fp_add:Nn \l__aTableau_y_fp {0\seq_item:NV \l__aTableau_yoffsets_seq \l__aTableau_component_int}
-
-        % special processing for empty diagrams and ...
-        \str_case:nnF {##1}
-        {
-            {}
+              % if multi####1 is empty then clear the ####1 sequence, otherwise set it equal to component value
+              \seq_if_empty:cTF {l__aTableau_multi####1_seq}
+              { \seq_clear:c {l__aTableau_####1_seq} }
               {
-                 % an empty diagram -> \l__aTableau_empty_tl
-                 \__aTableau_set_box_coordinates:nnn {a} {0} {0}
-                 \node[aTableau/separatorSymbol] at (\fp_use:N \l__aTableau_xa_fp, \fp_use:N \l__aTableau_ya_fp){ \__aTableau_entry:n {\l__aTableau_empty_tl} };
+                  \tl_set:Nx \l_tmpb_tl {\seq_item:cV {l__aTableau_multi####1_seq} \g__aTableau_component_int}
+                  \seq_set_from_clist:co {l__aTableau_####1_seq} {\l_tmpb_tl}
               }
-            {...}
+            }
+
+            % set the multi-component tl-keys from the corresponding multi sequence
+            \clist_map_inline:nn {label, paths, ribbons, snobs}
+            {
+              % if multi####1 is empty then clear the ####1 sequence, otherwise set it equal to component value
+              \seq_if_empty:cTF {l__aTableau_multi####1_seq}
+              { \seq_clear:c {l__aTableau_####1_seq} }
               {
-                 % insert dots. ?? Replace \cdots with \l__aTableau_dots_tl ??
-                 \__aTableau_set_box_coordinates:nnn {a} {0} {0}
-                 \node[aTableau/separatorSymbol] at (\fp_use:N \l__aTableau_xa_fp, \fp_use:N \l__aTableau_ya_fp){ \__aTableau_entry:n{\cdots} };
+                  \tl_set:Nx \l_tmpb_tl {\seq_item:cV {l__aTableau_multi####1_seq} \g__aTableau_component_int}
+                  \tl_set:cV {l__aTableau_####1_tl} \l_tmpb_tl
               }
-        }
-        {
-            % draw the diagram/tableau
-            \use:c {__aTableau_draw_#1:n} {##1}
-        }
+            }
 
-        % increment the origin by the separation distance and record the
-        % x-coordinate of the separator
-        \fp_set:Nn \l__aTableau_x_fp { \l__aTableau_xmax_fp+\l__aTableau_box_wd_fp/2+\l__aTableau_separation_fp }
-        \seq_put_right:Nx \l__aTableau_xsep_seq {\fp_to_decimal:N\l__aTableau_x_fp}
+            % cover and skew are handled separately because they use set_partition
+            \clist_map_inline:nn {cover, skew}
+            {
+                \seq_if_empty:cTF {l__aTableau_multi####1_seq}
+                { \seq_clear:c {l__aTableau_####1_seq} }
+                {
+                    \tl_set:Nx \l_tmpb_tl {\seq_item:cV {l__aTableau_multi####1_seq} \g__aTableau_component_int}
+                    \__aTableau_set_partition:nV {####1} \l_tmpb_tl
+                }
+            }
 
-        % add the separation distance to x_fp for the next component
-        \fp_add:NV \l__aTableau_x_fp \l__aTableau_separation_fp % separation
+            % determine the coordinates for the diagram/tableau
+            %  - \l__aTableau_c_int: number of columns in first row
+            %  - \l__aTableau_r_int: number of rows in components
+            \bool_if:nTF { \str_if_empty_p:n {##1} || \str_if_eq_p:nn {##1} {...} }
+            {
+              \int_set:Nn \l__aTableau_c_int {1}
+              \int_set:Nn \l__aTableau_r_int {1}
+            }
+            {
+                % the component is nonempty
+                \tl_if_eq:nnTF {#1} {diagram}
+                {
+                  \__aTableau_set_partition:nn {shape} {##1}
+                  \int_set:No \l__aTableau_c_int {\seq_item:Nn \l__aTableau_shape_seq {1}+0\seq_item:Nn \l__aTableau_skew_seq {1}}
+
+                  % set r_int equal to the number of nonzero rows in shape_seq
+                  \int_set:No \l__aTableau_r_int { \seq_count:N \l__aTableau_shape_seq }
+                }
+                { % coordinates for tableaux
+                  \seq_set_from_clist:Nn \l_tmpa_seq {##1}
+                  \int_set:No \l__aTableau_c_int {0\seq_item:Nn \l__aTableau_skew_seq {1}} % initialise to skew length
+                  \tl_set:Nx \l_tmpc_tl {\seq_item:Nn \l_tmpa_seq {1}} % first row of tableau
+                  \__aTableau_count_row:x \l_tmpc_tl % length of first row + skew
+
+                  % set r_int equal to the number of nonzero rows in shape_seq
+                  \int_set:No \l__aTableau_r_int { \seq_count:N \l_tmpa_seq }
+                }
+            }
+
+            % now that we have the coordinates we need, we compute the
+            % x-coordinates of the diagram origin and the separators
+
+            % need to switch for conjugate partitions
+            \bool_if:NTF \l__aTableau_conjugate_bool
+            { % conjugating
+                % the origin is c * col_dx units from the separator + xoffset
+                \fp_gadd:Nn \g__aTableau_x_fp
+                {
+                    abs(\l__aTableau_c_int*\l__aTableau_box_row_dx_fp) % number of columns
+                    + 0\seq_item:NV \l__aTableau_xoffsets_seq \g__aTableau_component_int  % x-offset
+                }
+
+                % compute maximum height of the diagram
+                \fp_set:Nn \l__aTableau_yb_fp
+                {
+                    \l__aTableau_c_int*\l__aTableau_box_row_dy_fp
+                      + \l__aTableau_r_int*abs(\l__aTableau_box_col_dy_fp)
+                      + 0\seq_item:NV \l__aTableau_yoffsets_seq \g__aTableau_component_int
+                }
+            }
+            {   % not conjugating
+                % the origin is r * row_dx units from the separator + xoffset
+                \fp_gadd:Nn \g__aTableau_x_fp
+                {
+                    abs(\l__aTableau_r_int*\l__aTableau_box_row_dx_fp) % number of columns
+                    + 0\seq_item:NV \l__aTableau_xoffsets_seq \g__aTableau_component_int  % x-offset
+                }
+                % compute maximum height of the diagram
+                \fp_set:Nn \l__aTableau_yb_fp
+                {
+                    \l__aTableau_r_int*\l__aTableau_box_row_dy_fp
+                      + \l__aTableau_c_int*\l__aTableau_box_col_dy_fp
+                      + 0\seq_item:NV \l__aTableau_yoffsets_seq \g__aTableau_component_int
+                 }
+            }
+
+            % Having determined the positions of the diagram origins and separators, we are ready to draw the diagram
+            % First set the y-coordinate for the origin of the current component
+            \fp_gadd:Nn \g__aTableau_y_fp {0\seq_item:NV \l__aTableau_yoffsets_seq \g__aTableau_component_int}
+
+            % special processing for empty diagrams and ...
+            \str_case:nnF {##1}
+            {
+                {}
+                  {
+                     % an empty diagram -> \l__aTableau_empty_tl
+                     \__aTableau_set_box_coordinates:nnn {a} {0} {0}
+                     \node[aTableau/separatorSymbol] at (\fp_use:N \l__aTableau_xa_fp, \fp_use:N \l__aTableau_ya_fp){ \__aTableau_entry:n {\l__aTableau_empty_tl} };
+                  }
+                {...}
+                  {
+                     % insert dots. ?? Replace \cdots with \l__aTableau_dots_tl ??
+                     \__aTableau_set_box_coordinates:nnn {a} {0} {0}
+                     \node[aTableau/separatorSymbol] at (\fp_use:N \l__aTableau_xa_fp, \fp_use:N \l__aTableau_ya_fp){ \__aTableau_entry:n{\cdots} };
+                  }
+            }
+            {
+                % draw the diagram/tableau
+                \use:c {__aTableau_draw_#1:n} {##1}
+            }
+
+            % increment the origin by the separation distance and record the
+            % x-coordinate of the separator
+            \fp_gset:Nn \g__aTableau_x_fp { \g__aTableau_xmax_fp+\l__aTableau_box_wd_fp/2+\l__aTableau_separation_fp }
+            \seq_gput_right:Nx \g__aTableau_xsep_seq {\fp_to_decimal:N\g__aTableau_x_fp}
+
+            % add the separation distance to x_fp for the next component
+            \fp_gadd:NV \g__aTableau_x_fp \l__aTableau_separation_fp % separation
+
+        \group_end:    % close off the group for the multi key settings
 
     }  % end of seq_map_inline to draw component diagrams/tableau
 
-    % All of the component diagrams/tableaux have been drawn
-    % It remains to add the separators. First we adjust ymin and ymax
+    % All of the component diagrams/tableaux have been drawn, so it
+    % remains to add the separators. We draw these at the end because we
+    % don't know their height until all of the components have been
+    % drawn. We start by adjusting ymin and ymax
     \bool_if:NT \l__aTableau_separators_bool
     {
 
@@ -2608,56 +2628,63 @@
       {
         \fp_compare:nNnTF {\l__aTableau_box_row_dy_fp} > {0}
         {
-          \fp_add:Nn \l__aTableau_ymax_fp {  (\l__aTableau_rows_fp-0.5)*\l__aTableau_box_ht_fp }
-          \fp_add:Nn \l__aTableau_ymin_fp {  -0.5*\l__aTableau_box_ht_fp }
+          \fp_gadd:Nn \g__aTableau_ymax_fp {  (\l__aTableau_rows_fp-0.5)*\l__aTableau_box_ht_fp }
+          \fp_gadd:Nn \g__aTableau_ymin_fp {  -0.5*\l__aTableau_box_ht_fp }
         }
         {
-          \fp_add:Nn \l__aTableau_ymin_fp {  (0.5-\l__aTableau_rows_fp)*\l__aTableau_box_ht_fp }
-          \fp_add:Nn \l__aTableau_ymax_fp {  0.5*\l__aTableau_box_ht_fp }
+          \fp_gadd:Nn \g__aTableau_ymin_fp {  (0.5-\l__aTableau_rows_fp)*\l__aTableau_box_ht_fp }
+          \fp_gadd:Nn \g__aTableau_ymax_fp {  0.5*\l__aTableau_box_ht_fp }
         }
       }
       {
         % adjust ymin and ymax count as they count from the centre of the box
-        \fp_add:Nn \l__aTableau_ymax_fp { \l__aTableau_box_ht_fp/2}
-        \fp_add:Nn \l__aTableau_ymin_fp {-\l__aTableau_box_ht_fp/2}
+        \fp_gadd:Nn \g__aTableau_ymax_fp { \l__aTableau_box_ht_fp/2}
+        \fp_gadd:Nn \g__aTableau_ymin_fp {-\l__aTableau_box_ht_fp/2}
       }
 
-      \fp_set:Nn \l__aTableau_y_fp    {(\l__aTableau_ymin_fp+\l__aTableau_ymax_fp)/2} % midway between ymin and ymax
-      \fp_set:Nn \l__aTableau_ymax_fp { \l__aTableau_ymax_fp-\l__aTableau_ymin_fp }   % maximum height
+      \fp_gset:Nn \g__aTableau_y_fp    {(\g__aTableau_ymin_fp+\g__aTableau_ymax_fp)/2} % midway between ymin and ymax
+      \fp_gset:Nn \g__aTableau_ymax_fp { \g__aTableau_ymax_fp-\g__aTableau_ymin_fp }   % maximum height
 
       % add left delimiter: need to use \path to set the colour
-      \seq_pop_left:NN \l__aTableau_xsep_seq \l_tmpa_tl
+      \seq_gpop_left:NN \g__aTableau_xsep_seq \l_tmpa_tl
       \tl_if_blank:VF \l__aTableau_left_delimiter_tl
       {
-        \path[aTableau/delimiterPath] (\fp_eval:n{\l_tmpa_tl-\l__aTableau_separation_fp/2}, \fp_use:N \l__aTableau_y_fp) node[aTableau/leftDelimiter] {};
+        \path[aTableau/delimiterPath] (\fp_eval:n{\l_tmpa_tl-\l__aTableau_separation_fp/2}, \fp_use:N \g__aTableau_y_fp) node[aTableau/leftDelimiter] {};
       }
 
       % add right delimiter
-      \seq_pop_right:NN \l__aTableau_xsep_seq \l_tmpa_tl
+      \seq_gpop_right:NN \g__aTableau_xsep_seq \l_tmpa_tl
       \tl_if_blank:VF \l__aTableau_right_delimiter_tl
       {
-        \path[aTableau/delimiterPath] (\fp_eval:n{\l_tmpa_tl-\l__aTableau_separation_fp/2}, \fp_use:N \l__aTableau_y_fp) node[aTableau/rightDelimiter] {};
+        \path[aTableau/delimiterPath] (\fp_eval:n{\l_tmpa_tl-\l__aTableau_separation_fp/2}, \fp_use:N \g__aTableau_y_fp) node[aTableau/rightDelimiter] {};
       }
 
       % the internal separators
-      \tl_set:Ne \l_tmpa_tl {\fp_to_decimal:N \l__aTableau_ymin_fp }                        % ymin
-      \tl_set:Ne \l_tmpb_tl {\fp_to_decimal:n {\l__aTableau_y_fp + \l__aTableau_ymax_fp/2}} % ymax
-      \seq_map_inline:Nn \l__aTableau_xsep_seq
+      \tl_set:Ne \l_tmpa_tl {\fp_to_decimal:N \g__aTableau_ymin_fp }                        % ymin
+      \tl_set:Ne \l_tmpb_tl {\fp_to_decimal:n {\g__aTableau_y_fp + \g__aTableau_ymax_fp/2}} % ymax
+      \int_zero:N \l_tmpa_int
+      \seq_map_inline:Nn \g__aTableau_xsep_seq
       {
+        \seq_if_empty:NF \l__aTableau_multisep_style_seq
+        {
+          \int_incr:N \l_tmpa_int
+          \tl_set:Nx \l__aTableau_sep_style_tl {\seq_item:NV \l__aTableau_multisep_style_seq \l_tmpa_int}
+        }
+
         % add the separator
         \str_case:VnF \l__aTableau_separator_tl
         {
             {|} { \draw[aTableau/separatorLine](##1,\l_tmpa_tl)--(##1,\l_tmpb_tl); }
         }
         {   % any other separator is assumed to be text
-            \node[aTableau/separatorSymbol] at (##1,\fp_use:N \l__aTableau_y_fp){\l__aTableau_separator_tl};
+            \node[aTableau/separatorSymbol] at (##1,\fp_use:N \g__aTableau_y_fp){\l__aTableau_separator_tl};
         }
       }
     }
 }
 
 % usage: \__aTableau_multidiagram:n {entries}
-% The entries are first primarily because the \Diagram commands needs
+% The entries are first primarily because the \Diagram command needs
 % to force the entries to expand
 \cs_new_protected:Npn \__aTableau_multidiagram:n #1
 {
@@ -2667,13 +2694,13 @@
     % when entries=last, we need to set the charge
     \tl_if_eq:NnT \l__aTableau_show_tl {last}
     {
-        \seq_clear:N \l__aTableau_charge_seq
+        \seq_gclear:N \g__aTableau_charge_seq
         \int_zero:N \l__aTableau_c_int % cumulative total of component sizes
         \seq_set_eq:NN \l_tmpc_seq \l__aTableau_component_seq
         \seq_reverse:N \l_tmpc_seq
         \seq_map_inline:Nn \l_tmpc_seq
         {
-            \seq_put_left:No \l__aTableau_charge_seq {\int_use:N \l__aTableau_c_int}
+            \seq_gput_left:No \g__aTableau_charge_seq {\int_use:N \l__aTableau_c_int}
             \__aTableau_set_partition:nn {shape} {##1}
             \seq_map_inline:Nn \l__aTableau_shape_seq { \int_add:Nn \l__aTableau_c_int {####1} }
         }
@@ -3960,6 +3987,12 @@
     align/unknown .code:n = { \msg_error:nnn { aTableau } { unknown-baseline } {#1} },
     align .initial:n     = centre,
 
+    % tagging
+    alt .tl_set:N   = \l__aTableau_alt_tl,
+    alt .value_required:n = true,
+    artifact .bool_set:N = \l__aTableau_artifact_bool,
+    artifact .default:n  = true,
+
     % set the beamer command \only, \uncover, ...
     beamer .choices:nn = { invisible, only, onslide, uncover, visible }{
         \tl_set:Nn \l__aTableau_beamer_tl {#1}
@@ -3982,9 +4015,9 @@
     charge .code:n =
     {
       % To cater for multipartitions, the charge is a sequence .
-      % Set l__aTableau_charge_int is the first item in the sequence
-      \regex_split:nnN {[,\|]} {#1} \l__aTableau_charge_seq
-      \int_set:Nn \l__aTableau_charge_int { \seq_item:Nn \l__aTableau_charge_seq {1} }
+      % Set l__aTableau_charge_int to the first item in the sequence
+      \regex_split:nnN {[,\|]} {#1} \g__aTableau_charge_seq
+      \int_set:Nn \l__aTableau_charge_int { \seq_item:Nn \g__aTableau_charge_seq {1} }
     },
     charge .value_required:n = true,
     charge .initial:n = 0,
@@ -4400,6 +4433,9 @@
     empty .tl_set:N = \l__aTableau_empty_tl,
     empty .initial:n = -,
 
+    multi .code:n = { \__aTableau_set_multi_seq_key:nn {keys} {#1} },
+    multi .value_required:n = true,
+
     separators .bool_set:N = \l__aTableau_separators_bool,
     separators .default:n = true,
     separators .initial:n = true,
@@ -4421,6 +4457,10 @@
 
     separator~color .tl_set:N  = \l__aTableau_separator_fg_tl,
     separator~color .value_required:n = true,
+
+    separator~style .code:n = { \__aTableau_set_multi_tl_key:nn {sep_style} {#1} },
+    separator~style .value_required:n = true,
+    separator~style .initial:n =,
 
     % set rows in abacuses, multitableau and multidiagrams
     rows .code:n = {
@@ -4603,8 +4643,8 @@
 \cs_new_protected:Npn \__aTableau_set_origin:n #1
 {
    \tikz@scan@one@point\pgfutil@firstofone(#1)\relax
-   \fp_set:Ne \l__aTableau_x_fp {\dim_to_decimal_in_unit:nn {\pgf@x}{1cm}}
-   \fp_set:Ne \l__aTableau_y_fp {\dim_to_decimal_in_unit:nn {\pgf@y}{1cm}}
+   \fp_gset:Ne \g__aTableau_x_fp {\dim_to_decimal_in_unit:nn {\pgf@x}{1cm}}
+   \fp_gset:Ne \g__aTableau_y_fp {\dim_to_decimal_in_unit:nn {\pgf@y}{1cm}}
 }
 
 % usage: \__aTableau_tikzpicture:nnn {origin} {aTableau command}
@@ -4621,6 +4661,18 @@
           % determining whether we are inside a tikzpicture environment
           % because it is only defined when we are
           \cs_if_exist:NT \draw { \msg_error:nn {aTableau} {inside-tikzpicture} }
+
+          \bool_if:NTF \l__aTableau_artifact_bool
+          { \tikzset { artifact } }
+          {
+            \tl_if_empty:NF \l__aTableau_alt_tl
+            {
+              \use:x
+              {
+                \exp_not:N \tikzset{alt={ \exp_not:V \l__aTableau_alt_tl}}
+              }
+            }
+          }
 
           \__aTableau_set_origin:n {0,0}
           \mode_if_math:TF

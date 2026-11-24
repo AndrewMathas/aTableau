@@ -1,8 +1,7 @@
 % ----------------------------------------------------------------------
 % aTableau manual - Andrew Mathas (C) 2022-2026
-% Modified: 12:33 Wednesday, 07 October 2026
+% Modified: 11:35 Wednesday, 25 November 2026
 % ----------------------------------------------------------------------
-\DocumentMetadata{check-tagging-status}
 \documentclass{amsart}
 \usepackage[svgnames,table]{xcolor}
 \usepackage{atableau}
@@ -3821,8 +3820,9 @@
   \option*[]{australian}<multitableau>
 
   All four tableau conventions are supported for multitableaux and
-  multidiagrams, with the caveat that all component diagrams must use
-  the same convention.
+  multidiagrams. By default, all component diagrams must use
+  the same convention; however, it is possible to mix the conventions
+  using the \option{multi} key.
 
   \begin{example}{multiFrenchBoxFont}
   \aTabset{scale=0.7}
@@ -4040,6 +4040,19 @@
   \option{separation} key, or \option{xoffsets} and \option{yoffsets},
   to adjust for wide labels.
 
+  \option[]{multi=\aTableau keys}[a $|$-separated list of \aTableau keys]
+
+  Apply the specified \aTableau keys to the component diagrams of the
+  multitableau or multidiagram. This makes it possible to mix
+  conventions and \aTableau styles in multishapes.
+
+  \begin{example}{multiMulti}
+  \Multidiagram[multi=french|russian|french]
+    {2^2,1|3,1|2,1^2} \qquad
+  \Multidiagram[multi=conjugate||shifted]
+    {2^2|3,1|2,1}
+  \end{example}
+
   \option[A]{name=text}[a character]<multi>
 
   The \option{name} option is used to change the default prefix for the
@@ -4156,6 +4169,17 @@
   \Multitableau[separation=0.1]{123,45 | 67,89} \par
   \Multidiagram[separation=0.8]{3,2 | 2^2}
   \end{example}
+
+  \option[]{separator style=\TikZ style}[|-separated \TikZ styles]
+
+  Apply \TikZ-styling to the separator lines between multishapes. If no
+  |-separator is used, then the styling is applied to all separators. This key is
+  not compatible with the \option{separator} key.
+
+  \begin{example}{multiSeparatorStyle}
+  \Multidiagram[separator style=dotted]{2^2|3,1|2,1^2} \qquad
+  \Multidiagram[separator style=|double|]{2^2|3,1|2,1^2}
+  \end{example}{multiSeparatorStyle}
 
   \option[]{shifted}[true/false]
 
@@ -5419,6 +5443,7 @@ mode. See also \option{row labels} and \option{runner labels}.
     \option{separation}        & Set distance between components in a multitableau   & \Yes & \No \\
     \option{separator}         & Set separator colour in a multitableau              & \Yes & \No \\
     \option{separator colour}  & Set separator colour for a multitableau             & \Yes & \No \\
+    \option{separator style}   & Apply \TikZ styling to the separators of multishapes & \Yes & \No \\
     \option*{separators}       & Enable separators in a multitableau                 & \Yes & \No \\
     \option{shape}             & Set the shape of a ribbon tableau                   & \Yes & \No \\
     \option{shifted}           & True for a shifted tableau                          & \Yes & \No \\
