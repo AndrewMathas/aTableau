@@ -1,9 +1,10 @@
 ---
 name: Feature request
 about: Suggest an idea for the aTableau package
-title: ''
-labels: ''
+title: "[ Feature] **  insert title here **"
+labels: enhancement
 assignees: ''
+type: Feature
 
 ---
 
