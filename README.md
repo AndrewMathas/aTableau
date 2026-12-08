@@ -49,8 +49,6 @@ The package consists of:
 - atableau.pdf - PDF file for the manual
 - atableau.sty - package style file
 - atableau.tex - the LaTeX source for manual
-- atableau_beamer.pdf - image used in manual
-- atableau_beamer.tex - latex source for image in manual
 - atableau_readme.tex - latex source for image in README file
 - atableau_readme.webp - image used in the README file
 - DEPENDS.txt - LaTeX dependencies
@@ -63,6 +61,8 @@ The package consists of:
 - compile_time - shell script for updating manual_times. Uses hyperfine
 - tests/test_atableau.py - python script that checks for changes in the examples from the manual
 - tests/atableau_example.cls - class file for testing examples from the manual
+- test/beamer/atableau_beamer.pdf - image used in manual
+- test/beamer/atableau_beamer.tex - latex source for image in manual
 
 ## Author
 

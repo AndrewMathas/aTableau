@@ -1,0 +1,14 @@
+% Example T.2, tagging
+% Tests the tagging, alt, actualtext and artifact keys
+\DocumentMetadata{tagging=on, pdfstandard=ua-2, lang=en}
+\documentclass{article}
+\usepackage{atableau}
+\begin{document}
+\Tableau[alt={A standard tableau of shape (2,1)}]{12,3}
+\Tableau[actualtext={lambda}]{12,3}
+\Tableau[artifact]{12,3}
+\Tableau[tagging=text]{12,3}
+\Tableau[tagging=off]{12,3}
+\Diagram[tagging=alt]{2,1}
+{\aTabset{artifact}\Diagram{2,1}\Diagram[alt={Overriding a global artifact}]{2,1}}
+\end{document}

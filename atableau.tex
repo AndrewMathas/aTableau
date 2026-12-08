@@ -1,6 +1,6 @@
 % ----------------------------------------------------------------------
 % aTableau manual - Andrew Mathas (C) 2022-2026
-% Modified: 11:35 Wednesday, 25 November 2026
+% Modified: 22:18 Tuesday, 08 December 2026
 % ----------------------------------------------------------------------
 \documentclass{amsart}
 \usepackage[svgnames,table]{xcolor}
@@ -319,14 +319,41 @@
 % we can check for changes in the output from the example code.
 \NewDocumentCommand\SaveExample{m +m}
 {
-    \refstepcounter{example} % want to save the example number
-    \iow_open:Nn \__aTableau_example_iow { #1.tex }
     % the examples are controlled by a custom document class
-    \iow_now:Nn  \__aTableau_example_iow { \documentclass{atableau_example} }
-    \iow_now:Nn  \__aTableau_example_iow { \begin{document} }
+    \__aTableau_save_example:nnnn {} {#1}
+      { {\documentclass{atableau_example}} {\begin{document}} }
+      {#2}
+}
+
+% Usage: \SaveTaggedExample {filename} {example}
+% Save an example from a taggedexample environment to the tagging
+% subdirectory of the testing directory. These examples are compiled with
+% tagging enabled and test_atableau.py -T compares their structure trees
+% with the good structure files, which are displayed in the manual.
+\NewDocumentCommand\SaveTaggedExample{m +m}
+{
+    \__aTableau_save_example:nnnn {tagging/} {#1}
+      {
+        {\DocumentMetadata{tagging=on,~pdfstandard=ua-2,~lang=en}}
+        {\documentclass{article}}
+        {\usepackage{atableau}}
+        {\begin{document}}
+      }
+      {#2}
+}
+
+% Usage: \__aTableau_save_example:nnnn {directory} {filename} {preamble lines} {example}
+% Write the example to the file directory/filename.tex. The preamble is a
+% list of braced lines that are written before the example.
+\cs_new_protected:Npn \__aTableau_save_example:nnnn #1 #2 #3 #4
+{
+    \refstepcounter{example} % want to save the example number
+    \iow_open:Nn \__aTableau_example_iow { #1#2.tex }
     % try and extract the page reference from the aux file
-    \iow_now:Ne  \__aTableau_example_iow { \c_percent_str\space~Example~\theexample,~page~\getpagerefnumber{atab-Ex\c_colon_str#1} }
-    \str_set:Ne  \l_tmpa_str { \tl_to_str:n{#2} }
+    \iow_now:Ne  \__aTableau_example_iow { \c_percent_str\space~Example~\theexample,~page~\getpagerefnumber{atab-Ex\c_colon_str#2} }
+    \iow_now:Ne  \__aTableau_example_iow { \c_percent_str\space~Extracted~from~the~aTableau~manual~by~test_atableau.py~-e }
+    \tl_map_inline:nn {#3} { \iow_now:Nn \__aTableau_example_iow {##1} }
+    \str_set:Ne  \l_tmpa_str { \tl_to_str:n{#4} }
     \str_replace_all:Nnx \l_tmpa_str { ## } { \c_hash_str }
     \iow_now:Ne  \__aTableau_example_iow { \l_tmpa_str }
     \iow_now:Nn  \__aTableau_example_iow { \end{document} }
@@ -727,6 +754,7 @@
   % The * indicates that the example should not be saved by \SaveExample when testing
   \NewDocumentEnvironment{example}{ O{} s m +b} { \IfBooleanF{#2}{ \SaveExample{#3}{#4} }}{}
   \NewDocumentEnvironment{Example}{ O{} s m +b} { \IfBooleanF{#2}{ \SaveExample{#3}{#4} }}{}
+  \NewDocumentEnvironment{taggedexample}{ O{} s m +b} { \IfBooleanF{#2}{ \SaveTaggedExample{#3}{#4} }}{}
 
   % To write page references for the examples we first need to use xr to read ../atableau.aux
   % and then use refcount to write the page reference numbers as pageref is not expandable.
@@ -806,7 +834,84 @@
     #1
   }
 
+  % \begin{taggedexample}[tcb settings]*{label}...\end{taggedexample}
+  % Displays the PDF structure tree produced by the example, which is read
+  % from tests/tagging/<label>-good.struct, beside the LaTeX code. Tagging is
+  % invisible, so the example itself is not typeset. The structure files are
+  % created by test_atableau.py -e, which extracts the example into
+  % tests/tagging/<label>.tex. The labels of these examples start with
+  % tagged, to distinguish them from the hand-written tagging tests.
+  % The * indicates that the example should not be saved by SaveTaggedExample when testing
+  \NewTCBListing[use counter=example, number within=subsection]{taggedexample}{ O{} s m }
+  {%
+    label=Ex:#3,
+    enhanced,
+    skin=bicolor,
+    colframe=RoyalBlue!70,
+    colbacklower=OldLace,
+    colback=LightSkyBlue!10,
+    colbacktitle=RoyalBlue!70,
+    attach boxed title to top right={xshift=0mm,yshift=-3.1mm},
+    boxed title style={
+      size=small,
+      arc=1mm,
+      bottom=-1mm,
+      sharp corners=northwest,
+      sharp corners=southeast,
+    },
+    title={\tiny\thetcbcounter},
+    sharp corners=northeast,
+    parbox=false,
+    lefthand width=0.5\textwidth,
+    listing style=aTableau,
+    parskip=4mm,
+    sidebyside,
+    sidebyside align=top seam,
+    sidebyside gap=2mm,
+    comment and listing,
+    comment outside listing,
+    comment={\aTableauStructure{#3}},
+    boxsep = 0pt,
+    left=0mm,
+    #1
+  }
+
 \fi
+
+% Usage: \aTableauStructure{label}
+% Typeset the structure tree in tests/tagging/<label>-good.struct, in a
+% box that sits beside the listing of a taggedexample
+\NewTColorBox{aTableauStructureBox}{}
+{
+  colback=AliceBlue!40,
+  colframe=ForestGreen!50,
+  size=small,   % size=small resets boxrule and arc, so it must come first
+  boxrule=0.5mm,% the default boxrule, as used by the listing box
+  arc=1mm,
+  left=2mm,
+}
+\lstdefinestyle{aTableauStructure}
+{
+  basicstyle=\ttfamily\footnotesize,
+  columns=fullflexible,
+  keepspaces=true,
+  breaklines=true,
+  breakindent=2em,
+  upquote=true,
+  morestring=[b]',
+  stringstyle=\color{Peru},
+  showstringspaces=false,
+  keywordstyle=\color{MediumBlue},
+  morekeywords={Alt, ActualText},
+}
+\NewDocumentCommand\aTableauStructure{ m }
+{%
+  \begin{aTableauStructureBox}
+    \IfFileExists{tests/tagging/#1-good.struct}
+      {\lstinputlisting[style=aTableauStructure]{tests/tagging/#1-good.struct}}
+      {\textit{Missing structure: run} \texttt{tests/test\_atableau.py -e}}%
+  \end{aTableauStructureBox}%
+}
 
 \begin{document}
 
@@ -859,7 +964,7 @@
       \Abacus(4,0.5)[abacus ends=--,scale=1.4]{3}{[b]9,[w]8,[r]8,[b]6,[b]6,[r]2,[b]1}
     \end{tikzpicture}
 
-    \bigskip
+    %\bigskip
 
     \begin{minipage}{0.75\textwidth}
       \tableofcontents
@@ -1021,7 +1126,7 @@
   \index{coordinates!polar coordinates}
   \index{Cartesian coordinates}
   \index{polar coordinates}
-  The $(coord)$-coordinates are optional, being necessary if (and only
+  The $($coord$)$-coordinates are optional, being necessary if (and only
   if) the diagram is part of a~\keyword{tikzpicture} environment, as in
   \autoref{Ex:diagramCoordinates} below. Arbitrary \TikZ coordinates can
   be used to position \aTableau pictures inside a \texttt{tikzpicture}
@@ -1130,6 +1235,10 @@
 
     \item[styles]\index{styles}
     A shorthand for defining \TikZ-styles.
+
+    \item[tagging, alt, actualtext, artifact]\index{tagging}\index{alt}\index{actualtext}\index{artifact}
+    Control how \aTableau pictures are tagged in accessible (tagged)
+    PDF files. See \autoref{SS:Tagging} for details.
 
     \item[tikzpicture]\index{tikzpicture}
     When used without coordinates, \aTableau commands are
@@ -1424,7 +1533,7 @@
   where:
 
   \begin{options}
-    \item[*$(coord)$]\index{xy@$(coord)$} The  $(coord)$-coordinates are
+    \item[*$($coord$)$]\index{xy@$($coord$)$} The  $($coord$)$ coordinates are
     needed only if the tableau is part of a \keyword{tikzpicture}
     environment. Arbitrary \TikZ coordinates can be used, including
     Cartesian coordinates, polar coordinates, and named nodes.
@@ -1629,15 +1738,15 @@
 
   % --------------------------------------------------------------
   \subsubsection{Tableau coordinates}\label{SS:coordinates}
-  \index{xy@$(coord)$}
+  \index{xy@(coord)}
   \index{coordinates!tableau}
 
-  The $(coord)$-coordinates are required if, and only if, the
+  The $($coord$)$-coordinates are required if, and only if, the
   \keyword{\Tableau} command is used inside a \keyword{tikzpicture}
-  environment, in which case $(coord)$ gives the coordinates of the
+  environment, in which case $($coord$)$ gives the coordinates of the
   ``outside corner'' of the box in row~$1$ and column~$1$ of the
   tableau. (Arbitrary \TikZ coordinates can be used.) The following
-  example shows how tableaux are placed using $(coord)$-coordinates inside
+  example shows how tableaux are placed using $($coord$)$-coordinates inside
   a \keyword{tikzpicture} environment. This example also shows that, by
   default, the tableau boxes are square with side lengths of half a
   unit.
@@ -2516,7 +2625,7 @@
   This command adds an optional argument to the underlying
   \keyword{tikzpicture} environment, which contains the tableau. The
   \option{tikzpicture} option is ignored  when the \keyword{\Tableau}
-  command is equipped with $(coord)$-coordinates.
+  command is equipped with $($coord$)$-coordinates.
 
   An interesting application of the \option{tikzpicture} key is for
   annotating a tableau. Consider:
@@ -2650,7 +2759,7 @@
 
   \keyword{\Diagram (coord) [options] {partition}}
 
-  Like the \keyword{\Tableau} command, the $(coord)$-coordinates are
+  Like the \keyword{\Tableau} command, the $($coord$)$-coordinates are
   needed only if the diagram is inside a \keyword{tikzpicture}
   environment (and arbitrary $\TikZ$-coordinates can be used).  The
   \keyword{\Diagram} command allows the \emph{partition} to be specified
@@ -3079,7 +3188,7 @@
   \keyword{\SkewTableau (coord) [options] {inner shape} {skew tableau specifications}}
 
   \index{exponential notation}
-  As with the previous commands, the $(coord)$--coordinates should be
+  As with the previous commands, the $($coord$)$--coordinates should be
   given if, and only if, the picture is inside a \keyword{tikzpicture}
   environment and arbitrary \TikZ-coordinates can be used.  The
   partitions for the inner and outer shapes can either be given as a
@@ -3287,7 +3396,7 @@
   \keyword{\ShiftedDiagram (coord) [options] {partition }}\newline
   \keyword{\ShiftedTableau (coord) [options] {tableau specification}}
 
-  As usual, the $(coord)$-coordinates are necessary if, and only if, these
+  As usual, the $($coord$)$-coordinates are necessary if, and only if, these
   commands are used inside a \keyword{tikzpicture} environment, and
   arbitrary \TikZ-coordinates can be used. The partition in
   a~\keyword{\ShiftedDiagram} can be given using exponential notation
@@ -3417,7 +3526,7 @@
 
   \keyword{\RibbonTableau (coord) [options] {ribbon specifications}}
 
-  Like the other \aTableau commands, the $(coord)$-coordinates are
+  Like the other \aTableau commands, the $($coord$)$-coordinates are
   optional and are required if, and only if, the diagram is part of a
   \keyword{tikzpicture} environment, and arbitrary \TikZ-coordinates can
   be used. All of the keys for the \keyword{\Tableau} command can be
@@ -4120,6 +4229,16 @@
       {1_3}{1_3},{2_3}                     }
   \end{example}
 
+  \option[0.3]{separation=number}[a decimal number (the distance in \unit{cm})]
+
+  The \option{separation} key sets the distance between the separators
+  and the component tableaux and diagrams.
+
+  \begin{example}{mutitabSmallSep}
+  \Multitableau[separation=0.1]{123,45 | 67,89} \par
+  \Multidiagram[separation=0.8]{3,2 | 2^2}
+  \end{example}
+
   \option[true]{separators}[true/false]
   \option*[false]{no separators}[false/true]
 
@@ -4158,16 +4277,6 @@
   \Multitableau[separator colour=red]{123,45 | 67,89} \par
   \Multidiagram[separator color=brown, separator=:]
     {3,2 | 2^2 }
-  \end{example}
-
-  \option[0.3]{separation=number}[a decimal number (the distance in \unit{cm})]
-
-  The \option{separation} key sets the distance between the separators
-  and the component tableaux and diagrams.
-
-  \begin{example}{mutitabSmallSep}
-  \Multitableau[separation=0.1]{123,45 | 67,89} \par
-  \Multidiagram[separation=0.8]{3,2 | 2^2}
   \end{example}
 
   \option[]{separator style=\TikZ style}[|-separated \TikZ styles]
@@ -4353,7 +4462,7 @@
 
   \keyword{\Abacus (coord) [options] {number of runners} {bead specifications}}
 
-  As with other \aTableau commands, the $(coord)$-coordinates are
+  As with other \aTableau commands, the $($coord$)$-coordinates are
   necessary if, and only if, the abacus is part of a
   \keyword{tikzpicture} environment, and arbitrary \TikZ-coordinates can
   be used.  The number of runners is a
@@ -4471,16 +4580,16 @@
 
   % --------------------------------------------------------------
   \subsection{Abacus coordinates}\label{SS:abcoordinates}
-  \index{xy@$(coord)$}
+  \index{xy@$($coord$)$}
   \index{coordinates!abacus}
 
-  The $(coord)$-coordinates are required if, and only if, the
+  The $($coord$)$-coordinates are required if, and only if, the
   \keyword{\Abacus} command is used inside a \keyword{tikzpicture}
-  environment, in which case $(coord)$ gives the coordinates of the
+  environment, in which case $($coord$)$ gives the coordinates of the
   ``outside corner'' of the bead in row~$0$ and column~$0$ of the abacus
   (unlike tableaux, both the row and column indices start from~$0$).
   Arbitrary \TikZ-coordinates can be used. The following example
-  demonstrates how abacuses are placed using $(coord)$-coordinates inside
+  demonstrates how abacuses are placed using $($coord$)$-coordinates inside
   a \keyword{tikzpicture} environment. The example also shows that, by
   default, the beads and runners in an abacus are less than half a unit
   apart (see \option{bead sep} and \option{runner sep} for the precise
@@ -5228,15 +5337,15 @@ mode. See also \option{row labels} and \option{runner labels}.
   where particular content appears, or does not appear.
 
   \begin{Example}[text only, listing options={style=atableau_beamer}]*{beamer}
-    \lstinputlisting{atableau_beamer.tex}
+  \lstinputlisting{tests/beamer/atableau_beamer.tex}
   \begin{slide}[title=Slide 1]
-    \includegraphics[width=1.0\textwidth,page=1]{atableau_beamer.pdf}
+    \includegraphics[width=1.0\textwidth,page=1]{tests/beamer/atableau_beamer.pdf}
   \end{slide}
   \begin{slide}[title=Slide 2]
-    \includegraphics[width=1.0\textwidth,page=2]{atableau_beamer.pdf}
+    \includegraphics[width=1.0\textwidth,page=2]{tests/beamer/atableau_beamer.pdf}
   \end{slide}
   \begin{slide}[title=Slide 3]
-    \includegraphics[width=1.0\textwidth,page=3]{atableau_beamer.pdf}
+    \includegraphics[width=1.0\textwidth,page=3]{tests/beamer/atableau_beamer.pdf}
   \end{slide}
   \end{Example}
 
@@ -5367,7 +5476,10 @@ mode. See also \option{row labels} and \option{runner labels}.
     \option{abacus bottom}     & Set the offset for the bottom of the abacus         & \No  & \Yes \\
     \option{abacus star}       & Set the abacus star                                 & \No  & \Yes \\
     \option{abacus top}        & Set the offset for the top of the abacus            & \No  & \Yes \\
+    \option{actualtext}        & Set the actual text for tagged PDF files            & \Yes & \Yes \\
     \option{align}             & Set baseline alignment of \aTableau diagram         & \Yes & \Yes[abacus]\\
+    \option{alt}               & Set the alternative text for tagged PDF files       & \Yes & \Yes \\
+    \option{artifact}          & Mark the picture as decoration in tagged PDF files  & \Yes & \Yes \\
     \option{australian}        & Use the Australian convention for tableaux          & \Yes & \No \\
     \option{bead}              & Set the colour of the abacus beads                  & \No  & \Yes \\
     \option{bead font}         & Set the font used for the abacus bead labels        & \No  & \Yes \\
@@ -5460,6 +5572,7 @@ mode. See also \option{row labels} and \option{runner labels}.
     \option{styles}            & Shorthand for defining single use \TikZ-styles      & \Yes & \Yes[abacus] \\
     \option{tableau star}      & Set \TikZ-style of tableau $*$-nodes                & \Yes & \No \\
     \option{tabloid}           & True for a tabloid                                  & \Yes & \No \\
+    \option{tagging}           & Set how pictures are tagged in tagged PDF files     & \Yes & \Yes \\
     \option{text boxes}        & Typeset box and label entries in text mode          & \Yes & \Yes[abacus] \\
     \option{tick length}       & Set the length of the ticks on the abacus runners   & \No  & \Yes \\
     \option{tick style}        & Set the style of the ticks on the abacus runners    & \No  & \Yes \\
@@ -5556,6 +5669,145 @@ mode. See also \option{row labels} and \option{runner labels}.
   key-value interface, which is the recommended approach. Changes made to
   these styles are not guaranteed to be compatible with future releases of
   the \aTableau package.
+
+  % --------------------------------------------------------------
+  \subsection{Accessibility and tagged PDF files}\label{SS:Tagging}
+  \index{tagging}\index{accessibility}
+
+  The \LaTeX\ Project's tagging project makes it possible to produce
+  accessible, or tagged, PDF files by starting a document with
+  \keyword{\DocumentMetadata}, such as
+  \begin{quote}
+    \keyword{\DocumentMetadata{tagging=on, pdfstandard=ua-2, lang=en}}
+  \end{quote}
+  When tagging is enabled, each \aTableau picture is tagged as a single
+  figure. Screen readers read its \emph{alternative text} instead of the
+  individual entries of the picture. When tagging is not enabled, the keys
+  in this section have no effect.
+
+  Tagging is invisible, so the examples in this section do not show the
+  pictures that they draw. Instead, the left-hand side of each example
+  shows the \emph{structure tree} of the PDF file, which is what a screen
+  reader uses. The structure tree is shown as a list of tags, with nested
+  tags indented, together with their alternative text (\textit{Alt}) or
+  actual text (\textit{ActualText}). Each example is the body of a
+  document that starts with the \keyword{\DocumentMetadata} command
+  above, which is omitted from the examples. The \textit{Document}, \textit{text-unit}
+  and \textit{text} tags are added by \LaTeX\ for the document and the
+  paragraph that contains the pictures.
+
+  By default, the alternative text is the type of the picture followed
+  by its \LaTeX\ source. For example, the alternative text for
+  \keyword{\Tableau{12,3}} is \textit{Tableau: 12,3}, and the
+  alternative text for \keyword{\Abacus{3}{4,2,1}} is
+  \textit{Abacus with 3 runners: 4,2,1}.
+
+  \begin{taggedexample}{taggedDefault}
+  \Tableau{12,3}
+  \Abacus{3}{4,2,1}
+  \ShiftedDiagram{3,2}
+  \end{taggedexample}
+
+  When an \aTableau command is used in mathematics mode, this text is used
+  as the \emph{actual text} of the picture, so that it is read as part of
+  the surrounding formula.
+
+  \begin{taggedexample}{taggedMath}
+  The tableau $\Tableau{12,3}$ has
+  shape $\Diagram{2,1}$.
+  \end{taggedexample}
+
+  The following keys can be used to give a better description of your
+  picture.
+
+  \option[auto]{tagging=value}[auto, alt, actualtext, artifact, text, off]
+
+  Sets how \aTableau pictures are tagged:
+  \begin{options}
+    \item[*auto] tag pictures as figures with alternative text, or with
+    actual text in mathematics mode. This is the default.
+    \item[*alt] tag pictures as figures with alternative text.
+    \item[*actualtext] replace the picture with its actual text, which
+    is suitable for small pictures that act like symbols.
+    \item[*artifact] mark the picture as decoration, which screen readers ignore.
+    \item[*text] use the \TikZ default, which tags the text in each
+    node, such as the tableau entries, separately.
+    \item[*off] do not tag the picture.
+  \end{options}
+
+  The \keyword{tagging=text} setting is rarely useful. As the next
+  example shows, the entries of a tableau are tagged as separate formulas,
+  so they are read without any indication of the shape of the tableau.
+
+  \begin{taggedexample}{taggedText}
+  \Tableau[tagging=text]{12,3}
+  \end{taggedexample}
+
+  \option[]{alt=text}[plain text]
+
+  Sets the alternative text for the picture and sets
+  \keyword{tagging=alt}. The text should be plain text because \LaTeX\
+  commands are removed from it.
+
+  \begin{taggedexample}{taggedAlt}
+  \Tableau[alt={The standard tableau
+    of shape (2,1)}]{12,3}
+  \Abacus[alt={An abacus with two
+    beads}]{2}{3,1}
+  \end{taggedexample}
+
+  Setting \keyword{alt} in mathematics mode tags the picture as a figure,
+  rather than using actual text.
+
+  \begin{taggedexample}{taggedAltMath}
+  $\Tableau[alt={A tableau}]{12,3}$
+  \end{taggedexample}
+
+  \option[]{actualtext=text}[plain text]
+
+  Sets the actual text for the picture and sets
+  \keyword{tagging=actualtext}. Actual text replaces the picture, so it
+  should be read naturally in the surrounding text.
+
+  \begin{taggedexample}{taggedActualtext}
+  We write $f_{\Diagram[actualtext=
+    {lambda}]{2,1}}$ for the function.
+  \end{taggedexample}
+
+  \option[]{artifact}
+
+  Equivalent to \keyword{tagging=artifact}. Use this for decorative
+  pictures, or pictures that are already described by the surrounding text.
+  In the next example the second tableau is an artifact, so it does not
+  appear in the structure tree.
+
+  \begin{taggedexample}{taggedArtifact}
+  \Tableau{12,3}
+  \Tableau[artifact]{12,3}
+  \end{taggedexample}
+
+  As with all \aTableau keys, the tagging keys can be set for several
+  pictures using \keyword{\aTabset}.
+
+  \begin{taggedexample}{taggedTabset}
+  \aTabset{alt={A Young diagram}}
+  \Diagram{3,1}
+  \Diagram{2,2}
+  \end{taggedexample}
+
+  These keys are ignored, with a warning, when an \aTableau command is
+  used inside a \keyword{tikzpicture} environment because the
+  \keyword{tikzpicture} is tagged as a single picture. In this case, use
+  the \TikZ keys \keyword{alt}, \keyword{actualtext} or
+  \keyword{artifact} with the \keyword{tikzpicture} environment.
+
+  \begin{taggedexample}{taggedTikzpicture}
+  \begin{tikzpicture}[alt={A tableau
+       and its shape}]
+    \Tableau(0,0){12,3}
+    \Diagram(3,0){2,1}
+  \end{tikzpicture}
+  \end{taggedexample}
 
   % --------------------------------------------------------------
   \subsection{\aTableau and the \arXiv}
@@ -5825,6 +6077,17 @@ tikz after={ % add the red and blue arrows
     Jonathan Spratte
   and
     Andrew Stacey.
+
+  Most of this package was written before the rise of AI. The hooks to
+  make \aTableau compatible with the
+  \href{https://latex3.github.io/tagging-project/}
+       {\LaTeX\ Tagged PDF Project} were added using Claude
+  (see \autoref{SS:Tagging}), which was also used to optimise some of
+  the drawing code. In accordance with \TeX Live and \ctan
+  guidelines, the package author has manually reviewed all generated
+  code, verified its compatibility with the package's license
+  (\href{https://\aTableauMeta{license_url}}{\aTableauMeta{license}}),
+  and thoroughly tested its functionality.
 
 % ----------------------------------------------------------------------
 % bibliography

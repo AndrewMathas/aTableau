@@ -1,0 +1,19 @@
+% Example T.1, tagging
+% Tests default alternative text for each type of picture
+\DocumentMetadata{tagging=on, pdfstandard=ua-2, lang=en}
+\documentclass{article}
+\usepackage{atableau}
+\begin{document}
+\Tableau{12,3}
+\Diagram{3,2^2,1}
+\Abacus{3}{4,2,1}
+\SkewTableau{2,1}{{1,2,3},{4}}
+\SkewDiagram{2,1}{3^2}
+\ShiftedTableau{123,45}
+\ShiftedDiagram{3,2}
+\Tabloid{12,3}
+\Multitableau{12,3|45}
+\Multidiagram{2,1|1}
+\RibbonTableau{11,12}
+\YoungWall{012,1}
+\end{document}

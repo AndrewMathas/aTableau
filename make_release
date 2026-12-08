@@ -9,12 +9,24 @@
 # In particular, the script checks that:
 #
 #   * all version and release dates agree with atableau.ini
+#   * the latest entry in CHANGES.md is for this version and has a complete date
+#   * there are no commits after the git tag for this version and, if the
+#     version is not yet tagged, it is newer than all existing tags
 #   * the package version nummber of the form X.Y.Z, rather than
 #     a pre-release version like 2.2.3-a1
 #   * the manual atableau.pdf has been compiled recently and that all
 #     cross-references are up-to-date
+#   * there are no uncommitted changes or untracked files in the repository
+#   * the README image is up to date and every package file listed in
+#     README.md exists
+#   * the manual compiled without errors and does not need recompiling
+#   * the beamer example PDF is up to date
+#   * all of the files for the tarball are in the repository
 #   * there are no \typeout commands in atableau.sty and atableau.tex
-#   * all example images pass the test_atableau.py tests
+#   * every taggedexample in the manual has a structure file, which is
+#     included in the tarball so that the manual can be compiled
+#   * all example images and tagging tests pass the test_atableau.py tests
+#     and the slides in atableau_beamer.tex, which test the beamer wrapper
 #
 # The script also also strips the \__aTableau_debug:n commands from
 # atableau.sty before saving creating the tar file. There is a --force
@@ -30,13 +42,16 @@ cd "$(dirname "$0")" || exit 1
 
 usage() {
   cat <<END
-usage: ctanify [-f] [-s]
+usage: make_release [-f] [-s] [-t]
 
   Run some rundimenatry tests to make sure that atableau is ready for a new
   releae and, if these tests pass, create a tarball for uploading to ctan
 
   -f, --force          Build the tarball even if some checks fail
-  -s, --skip-images    Skip the image-comparison check (test_atableau.py)
+  -s, --skip-images    Skip the test suite (test_atableau.py)
+  -t, --tests          Only run the test suite, which tests the example
+                       images, beamer slides and tagging. No other checks,
+                       and no tarball
 
 END
   exit 1
@@ -45,11 +60,13 @@ END
 fails=0           # number of failing tests
 force=false       # if true, force building of tarball
 skip_images=false # if true, skip testing examples with test_atableau.py
+tests_only=false  # if true, only run the test suite
 
 while [[ $# -ne 0 ]]; do
   case $1 in
     -f | --force) force=true && shift ;;
     -s | --skip-images) skip_images=true && shift ;;
+    -t | --tests) tests_only=true && shift ;;
     *) usage ;;
   esac
 done
@@ -69,6 +86,39 @@ fail() {
 }
 success() { printf "  ${FOREST}%s${RESET}\n\n" "$1"; }
 warn()    { printf "  ${YELLOW}%s${RESET}\n\n" "$1"; }
+
+# --- test suite -------------------------------------------------------------
+# The test suite is run as part of the release checks, or on its own with -t.
+# test_atableau.py compares the images of the examples and of the slides in
+# atableau_beamer.tex, which tests the beamer wrapper, and the PDF tagging of
+# the tagging tests with their good files.
+run_test_suite() {
+  if $skip_images; then
+    printf "\n${YELLOW}Skipping the test suite (test_atableau.py).${RESET}\n"
+  else
+    echo
+    echo "Run test suite using test_atableau.py (images, beamer and tagging) -- this will take a while"
+    test_out=$(./tests/test_atableau.py -q 2>&1)
+    if grep -qE "BAD|Error" <<<"$test_out"; then
+      fail "test_atableau.py reported discrepancies:"
+      grep -E "BAD|Error" <<<"$test_out" | sed -E 's/\x1b\[[0-9;]*m//g; s/^/      /'
+    else
+      pass "no discrepancies in the example images, beamer slides or tagging"
+    fi
+  fi
+}
+
+if $tests_only; then
+  printf "${BOLD}Running the aTableau test suite ...${RESET}\n"
+  run_test_suite
+  echo
+  if ((fails > 0)); then
+    printf "${RED}%d test(s) failed${RESET}\n" "$fails"
+    exit 1
+  fi
+  success "All tests passed"
+  exit 0
+fi
 
 # a "key = value" line from atableau.ini, trailing whitespace trimmed
 ini_value() { gsed -nE "s/^$1[[:space:]]*=[[:space:]]*(.*[^[:space:]])[[:space:]]*\$/\1/p" atableau.ini | head -1; }
@@ -117,7 +167,7 @@ printf "${BOLD}Checking that aTableau %s is ready for uploading to CTAN ...${RES
 pvc_pids=$(pgrep -f 'latexmk.*-pvc.*atableau\.tex')
 if [[ -n "$pvc_pids" ]]; then
   pids="$([[ $(wc -w <<<"$pvc_pids") -gt 1 ]] && echo s)"
-  warn "Stopping background 'latexmk -pvc' for the manual (${pid} ${pvc_pids})\n"
+  warn "Stopping background 'latexmk -pvc' for the manual (process${pids} ${pvc_pids})\n"
   # shellcheck disable=SC2086
   kill $pvc_pids 2>/dev/null
   sleep 1 # let latexmk finish writing atableau.pdf and exit
@@ -129,6 +179,34 @@ if git diff-index --quiet HEAD --; then
   pass "No uncomitted changes in the repository"
 else
   fail "There are uncomitted changes in the repository!!!"
+fi
+
+# new files are not uncommitted changes, so look for them separately
+untracked=$(git ls-files --others --exclude-standard)
+if [[ -z "$untracked" ]]; then
+  pass "No untracked files in the repository"
+else
+  fail "There are untracked files in the repository:"
+  sed 's/^/      /' <<<"$untracked"
+fi
+
+# Each release is tagged vX.Y.Z. If the tag for the ini version already exists
+# then either HEAD is that release or there are later commits and the version
+# in atableau.ini has not been bumped. If the tag does not exist yet then this
+# is a new release, so its version must be newer than every existing tag.
+release_tag="v${ini_version}"
+latest_tag=$(git tag --list 'v[0-9]*' | sort -V | tail -1)
+if git rev-parse -q --verify "refs/tags/${release_tag}" >/dev/null; then
+  new_commits=$(git rev-list --count "${release_tag}..HEAD")
+  if ((new_commits == 0)); then
+    pass "HEAD is the tagged release ${release_tag}"
+  else
+    fail "there are ${new_commits} commit(s) after ${release_tag} but atableau.ini still has version ${ini_version}"
+  fi
+elif [[ -z "$latest_tag" || "$(printf '%s\n' "$latest_tag" "$release_tag" | sort -V | tail -1)" == "$release_tag" ]]; then
+  pass "${release_tag} is a new release (latest tag is ${latest_tag:-none})"
+else
+  fail "version ${ini_version} is older than the latest tag ${latest_tag}"
 fi
 
 # --- check version and release date in atableau.ini -------------------------
@@ -147,6 +225,31 @@ echo
 echo "README"
 check_copyright "$(grep -m1 -iE '&copy;' README.md)"
 
+# The image in the README file is made from atableau_readme.tex. Its name is
+# read from README.md and is checked using git because the file system on
+# macOS ignores case, unlike GitHub and CTAN.
+readme_image=$(gsed -nE 's/.*<img src="(\.\/)?([^"]+)".*/\2/p' README.md | head -1)
+if [[ -z "$readme_image" ]]; then
+  fail "unable to find the image in README.md"
+elif [[ -z "$(git ls-files -- "$readme_image")" ]]; then
+  fail "the README image $readme_image is not in the repository (check the case of its name)"
+elif [[ "$readme_image" -ot atableau_readme.tex || "$readme_image" -ot atableau_readme.pdf ]]; then
+  fail "the README image $readme_image is OLDER than atableau_readme.{tex,pdf}"
+else
+  pass "the README image $readme_image is up to date"
+fi
+
+# every file in the "Package files" list in README.md should exist
+missing_files=""
+for file in $(gsed -nE '/^## Package files/,/^## /s/^- ([^ ]+) - .*/\1/p' README.md); do
+  [[ -n "$(git ls-files -- "$file")" ]] || missing_files+=" $file"
+done
+if [[ -z "$missing_files" ]]; then
+  pass "all of the package files listed in README.md exist"
+else
+  fail "package files listed in README.md that are not in the repository:$missing_files"
+fi
+
 # --- check TODO -----------------------------------------------------
 echo
 echo "TODO"
@@ -161,12 +264,21 @@ fi
 # --- check CHANGES -----------------------------------------------------
 echo
 echo "CHANGES"
-changed="## Version ${ini_version} - ${ini_date_iso/\./-/g}"
-changes=$(grep -m1 ${ini_version} CHANGES.md)
-if [[ "$changed" == "$changes" ]]; then
-    pass "changes listed for ${changed/\#\# V/v}"
+changed="## Version ${ini_version} - ${ini_date_iso}"
+changes=$(grep -m1 -E '^## Version' CHANGES.md) # the most recent entry
+changes_version=$(gsed -nE 's/^## Version[[:space:]]+([^[:space:]]+).*/\1/p' <<<"$changes")
+changes_date=$(gsed -nE 's/^## Version[[:space:]]+[^[:space:]]+[[:space:]]+-[[:space:]]*(.*[^[:space:]])[[:space:]]*$/\1/p' <<<"$changes")
+if [[ "$changes" == "$changed" ]]; then
+  pass "the latest changes are listed for ${changed/\#\# V/v}"
 else
-    fail "no changes listed for ${changed/\#\# V/v}"
+  fail "the latest entry is '${changes/\#\# /}', not '${changed/\#\# /}' (from atableau.ini)"
+fi
+# the date of the latest entry should be a complete and valid YYYY-MM-DD date
+if [[ "$changes_date" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] &&
+  [[ "$(date -j -f "%Y-%m-%d" "$changes_date" "+%Y-%m-%d" 2>/dev/null)" == "$changes_date" ]]; then
+  pass "the date of the latest entry ($changes_date) is a valid date"
+else
+  fail "the date of the latest entry (v${changes_version:-?}) is incomplete or invalid: '${changes_date}'"
 fi
 
 # --- check manual_times -----------------------------------------------------
@@ -241,6 +353,22 @@ else
   fail "atableau.pdf could not be built with latexmk -- check atableau.log"
 fi
 
+check_copyright "$(grep -m1 -iE 'manual.*\(C\)' atableau.tex)"
+
+# check that the last run of the manual had no errors and did not ask for a rerun
+log_errors=$(grep -E '^!' atableau.log | sort -u)
+if [[ -z "$log_errors" ]]; then
+  pass "there are no errors in atableau.log"
+else
+  fail "atableau.log contains errors:"
+  sed 's/^/      /' <<<"$log_errors"
+fi
+if grep -qE 'Rerun to get|Label\(s\) may have changed|Rerun LaTeX' atableau.log; then
+  fail "atableau.log says that the manual needs to be recompiled"
+else
+  pass "the manual does not need to be recompiled"
+fi
+
 # check for undefined references
 bad_ref=$(grep "There were undefined references" atableau.log)
 if [[ -z $bad_ref ]]; then
@@ -260,28 +388,60 @@ else
     fail "the remember picture and overlay examples are on DIFFERENT pages: $tikz_page and $overlay_page"
 fi
 
+# check that every taggedexample has a structure file, which is displayed
+# in the manual and included in the tarball
+missing_struct=""
+for label in $(gsed -nE '/^[[:space:]]*%/d; s/.*\\begin\{taggedexample\}(\[[^]]*\])?\*?\{([^}]*)\}.*/\2/p' atableau.tex); do
+  [[ -f "tests/tagging/${label}-good.struct" ]] || missing_struct+=" $label"
+done
+if [[ -z "$missing_struct" ]]; then
+  pass "every taggedexample has a structure file in tests/tagging"
+else
+  fail "missing structure files (run tests/test_atableau.py -e) for:$missing_struct"
+fi
+
 # check for \typeout commands in the manual
 typeout=$(grep -E '\\typeout' atableau.tex)
 if [[ -z "$typeout" ]]; then
   pass "the manual does not contain any \\typeout commands"
 else
-  fail "$bad_ref"
+  fail "the manual contains: $typeout"
 fi
 
-# --- check example images ---------------------------------------------------
-if $skip_images; then
-  printf "\n${YELLOW}Skipping image-comparison check.${RESET}\n"
+# --- check the beamer example -----------------------------------------------
+# The beamer example and its PDF file are included in the tarball
+echo
+echo "Beamer example (tests/beamer/atableau_beamer.pdf):"
+beamer=tests/beamer/atableau_beamer
+if [[ -f $beamer.pdf && $beamer.pdf -nt $beamer.tex && $beamer.pdf -nt atableau.sty ]]; then
+  pass "atableau_beamer.pdf is newer than atableau_beamer.tex and atableau.sty"
 else
-  echo
-  echo "Testing example images using test_atableau.py -- this will take a while"
-  test_out=$(./tests/test_atableau.py -q 2>&1)
-  if grep -qE "BAD|Error" <<<"$test_out"; then
-    fail "test_atableau.py reported the images discrepancies:"
-    grep -E "BAD|Error" <<<"$test_out" | sed -E 's/\x1b\[[0-9;]*m//g; s/^/      /'
-  else
-    pass "no image discrepancies"
-  fi
+  fail "atableau_beamer.pdf is missing or OLDER than atableau_beamer.tex or atableau.sty"
 fi
+check_copyright "$(grep -m1 -iE '\(C\)' $beamer.tex)"
+
+# --- check the files for the tarball ----------------------------------------
+# The taggedexample environments in the manual display the structure files
+# tests/tagging/tagged*-good.struct, so these are needed to compile the
+# manual. ctanify keeps their relative paths in the tarball.
+tarball_files=(
+  atableau.{ini,sty,pdf,tex} "$readme_image" DEPENDS.txt {CHANGES,README,TODO}.md LICENSE
+  tests/beamer/atableau_beamer.{pdf,tex} tests/tagging/tagged*-good.struct
+)
+echo
+echo "Tarball files:"
+not_tracked=""
+for file in "${tarball_files[@]}"; do
+  [[ -n "$(git ls-files -- "$file")" ]] || not_tracked+=" $file"
+done
+if [[ -z "$not_tracked" ]]; then
+  pass "all ${#tarball_files[@]} files for the tarball are in the repository"
+else
+  fail "files for the tarball that are not in the repository:$not_tracked"
+fi
+
+# --- run the test suite -----------------------------------------------------
+run_test_suite
 
 # --- exit if fails>0 or not forcing -----------------------------------------
 echo
@@ -309,7 +469,7 @@ fi
 gsed '/__aTableau_debug:n/d' atableau-dev.sty >atableau.sty
 
 # create the tar file for ctan
-$CTANIFY atableau.{ini,sty,pdf,tex} atableau_beamer.{pdf,tex} atableau_readme.webp DEPENDS.txt {CHANGES,README,TODO}.md LICENSE
+$CTANIFY "${tarball_files[@]}"
 
 # restore the debug commands
 /bin/mv atableau-dev.sty atableau.sty

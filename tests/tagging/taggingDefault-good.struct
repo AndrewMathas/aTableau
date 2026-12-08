@@ -1,0 +1,15 @@
+Document
+  text-unit
+    text
+      Figure Alt='Tableau: 12,3'
+      Figure Alt='Young diagram: 3,2^2,1'
+      Figure Alt='Abacus with 3 runners: 4,2,1'
+      Figure Alt='Skew tableau: {1,2,3},{4}'
+      Figure Alt='Skew diagram: 3^2'
+      Figure Alt='Shifted tableau: 123,45'
+      Figure Alt='Shifted diagram: 3,2'
+      Figure Alt='Tabloid: 12,3'
+      Figure Alt='Multitableau: 12,3|45'
+      Figure Alt='Multidiagram: 2,1|1'
+      Figure Alt='Ribbon tableau: 11,12'
+      Figure Alt='Young wall: 012,1'

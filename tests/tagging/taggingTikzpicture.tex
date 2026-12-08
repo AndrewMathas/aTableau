@@ -1,0 +1,11 @@
+% Example T.4, tagging
+% Tests aTableau commands inside a tikzpicture are tagged by the tikzpicture
+\DocumentMetadata{tagging=on, pdfstandard=ua-2, lang=en}
+\documentclass{article}
+\usepackage{atableau}
+\begin{document}
+\begin{tikzpicture}[alt={Two tableaux}]
+  \Tableau(0,0){12,3}
+  \Tableau(3,0)[artifact]{1}
+\end{tikzpicture}
+\end{document}

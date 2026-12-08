@@ -13,13 +13,14 @@
 # dependencies = [
 #     "numpy",
 #     "pdf2image",
+#     "pikepdf",
 #     "pillow",
 # ]
 # ///
 
 
 r"""
-usage: test_atableau.py [-hh] [-d] [-k] [-q] [-v] [-t THRESHOLD] [-w WORKERS]
+usage: test_atableau.py [-hh] [-d] [-k] [-q] [-v] [-I | -T] [-t THRESHOLD] [-w WORKERS]
                         [-e | -i | -u | -l] [files ...]
 
 positional arguments:
@@ -33,6 +34,8 @@ options:
   -d, --diff                Open image-diffs for the examples that have changed (requires magick)
   -k, --keep                Keep the generated example image files
   -q, --quiet               Quiet mode: only print files with discrepancies
+  -I, --images              Only test the example and beamer images
+  -T, --tagging             Only test the PDF tagging of the files in tests/tagging
   -v, --verbose             Enable verbose printing
   -t, --threshold THRESHOLD Percentage of pixels that must differ (default: 0.05)
   -w, --workers WORKERS     Number of workers to use when checking examples (default: 16)
@@ -106,11 +109,46 @@ using:
 There are over 200 examples in the manual, but this script is reasonably quick
 in checking all of the example files because they are processed in parallel.
 
+PDF tagging, which makes PDF files accessible, is not visible, so it cannot
+be tested by comparing images. Instead, the LaTeX files in the tests/tagging
+directory, which use \DocumentMetadata{tagging=on}, are compiled with
+lualatex and their structure tree, including the alternative and actual text
+of each structure element, is compared with the corresponding "good" file,
+such as taggingKeys-good.struct.
+
+The beamer wrapper for the aTableau commands is only used when beamer is
+loaded, so it is not tested by the examples. Instead, atableau_beamer.tex is
+compiled in the tests/beamer directory, using a symbolic link, and an image
+of all of its slides, one above the other, is compared with the good image
+atableau_beamer-good.webp.
+
+By default, the script tests the example images, the beamer wrapper and the
+PDF tagging. Use -I to test only the images, including the beamer images, and
+-T to test only the tagging. All of the other options work with -I and -T, so
+
+    test_examples.py -T -i     initialises the good structure files
+    test_examples.py -T -d     prints a diff for each changed structure file
+    test_examples.py -T -u     updates the good structure files
+    test_examples.py -I -l     re-checks the images that failed last time
+
+The tests/tagging directory contains two kinds of files. The files whose
+names start with "tagging" are written by hand. The files whose names start
+with "tagged" are extracted from the taggedexample environments in the
+manual, which display the good structure files beside the LaTeX code. When
+-e extracts the examples from the manual it also extracts these files and
+creates good structure files for any new ones. As the manual displays the
+good structure files, recompile the manual after updating them.
+
+The structure trees depend on the LaTeX kernel, so the good structure files
+may need to be updated after TeX Live updates.
+
 Andrew Mathas 2025-26
 """
 
 # ------------------------------------------------------------------------
 import argparse
+import copy
+import difflib
 import os
 import platform
 import signal
@@ -123,6 +161,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 import numpy
+import pikepdf
 
 # image conversion and comparison
 from pdf2image import convert_from_path
@@ -154,6 +193,15 @@ PIXEL_TOLERANCE = 8
 # for -l/--lastdiff to re-check and diff without retyping them.
 LAST_FAILURES_FILE = ".test_failures"
 
+# The beamer test compiles the beamer example, which uses the beamer wrapper
+# for the aTableau commands, in the tests/beamer directory. Its good image
+# shows all of the slides, one above the other.
+BEAMER_FILE = "atableau_beamer"
+
+# The LaTeX files extracted from the manual contain this comment, which
+# distinguishes the tagged examples from the hand-written tagging tests
+EXTRACTED_MARKER = "% Extracted from the aTableau manual"
+
 
 def run_command(cmd):
     r"""
@@ -177,7 +225,7 @@ def run_parallel_command(options, files):
     Run parallel commands corresponding to options.action on the list of
     example files.
     """
-    command = ACTIONS[options.action]
+    command = (TAGGING_ACTIONS if options.tagging else ACTIONS)[options.action]
     bad_examples = []
     failed_files = []  # raw file stems, for -l/--lastdiff (see save_last_failures)
     # Not using a `with` block: on Ctrl-C its __exit__ would call shutdown(wait=True)
@@ -230,9 +278,10 @@ def run_parallel_command(options, files):
                 if "Error" in file:
                     print(file)
                 else:
-                    response = input(f"Update good image for {file}? [N/y] ")
+                    ext = ".struct" if options.tagging else ".webp"
+                    response = input(f"Update good file for {file}? [N/y] ")
                     if response.strip().lower() in ["y", "yes"]:
-                        os.replace(f"{file}.webp", f"{file}-good.webp")
+                        os.replace(f"{file}{ext}", f"{file}-good{ext}")
                         print(f" - {example_number(file):<14} updated ({file})")
 
         elif not options.quiet:
@@ -299,6 +348,9 @@ def example_number(file):
             if line.startswith("% Example"):
                 return line[1:].strip()
 
+    if file == BEAMER_FILE:
+        return "Beamer, slides"
+
     raise ValueError(red_text(f" - no '% Example ...' line found in {file}.tex"))
 
 
@@ -312,12 +364,27 @@ def make_image(file, ext):
 
     # make the LaTeX file halt on error, otherwise run_parallel_command will hang
     run_command(f"pdflatex -halt-on-error -interaction=nonstopmode {file}")
-    os.remove(f"{file}.log")
 
-    # make the webp image file
-    webp = convert_from_path(f"{file}.pdf", last_page=1)
-    webp[0].save(f"{file}{ext}", "WEBP")
-    os.remove(f"{file}.pdf")
+    # make the webp image file. The examples have one page, but the beamer
+    # example has several slides, which are stacked vertically in one image
+    pages = convert_from_path(
+        f"{file}.pdf", last_page=None if file == BEAMER_FILE else 1
+    )
+    image = Image.new(
+        "RGB",
+        (max(page.width for page in pages), sum(page.height for page in pages)),
+        "white",
+    )
+    top = 0
+    for page in pages:
+        image.paste(page, (0, top))
+        top += page.height
+    image.save(f"{file}{ext}", "WEBP")
+
+    # remove the PDF, log file and, for beamer, the auxiliary files
+    for aux in Path().glob(f"{file}.*"):
+        if aux.suffix not in (".tex", ".webp"):
+            aux.unlink()
 
 
 def different_images(file, options):
@@ -440,6 +507,144 @@ def checking_image(file, options):
         os.remove(f"{file}.webp")
 
 
+# ------------------------------------------------------------------------
+# PDF tagging tests
+
+
+def structure_tree(pdf_file):
+    r"""
+    Return a string describing the structure tree of `pdf_file`. Each
+    structure element is printed on a separate line, indented by its depth in
+    the tree, together with its alternative and actual text, when present.
+    Marked content, which links the structure to the page contents, is not
+    included because it is not stable between compilations.
+    """
+    lines = []
+
+    def walk(node, depth):
+        if isinstance(node, pikepdf.Array):
+            for kid in node:
+                walk(kid, depth)
+            return
+        if not isinstance(node, pikepdf.Dictionary) or "/S" not in node:
+            return  # marked content
+        line = "  " * depth + str(node.S)[1:]
+        for key in ("/Alt", "/ActualText"):
+            if key in node:
+                value = str(node[key]).replace("\n", " ")
+                line += f" {key[1:]}={value!r}"
+        lines.append(line)
+        if "/K" in node:
+            walk(node.K, depth + 1)
+
+    with pikepdf.open(pdf_file) as pdf:
+        root = pdf.Root.get("/StructTreeRoot")
+        if root is None:
+            return "No structure tree\n"
+        walk(root.get("/K"), 0)
+
+    return "\n".join(lines) + "\n"
+
+
+def make_struct(file, ext):
+    """
+    Compile the tagging test `file` with lualatex and write its structure tree
+    to a file with "extension" ext, which is either '-good.struct' or '.struct'.
+    The file is compiled twice because tagging uses cross-references.
+    """
+    if not os.path.isfile(f"{file}.tex"):
+        raise FileNotFoundError(red_text(f" - {file} not found!"))
+
+    for _ in range(2):
+        run_command(f"lualatex -halt-on-error -interaction=nonstopmode {file}")
+
+    with open(f"{file}{ext}", "w") as struct:
+        struct.write(structure_tree(f"{file}.pdf"))
+
+    for aux in Path().glob(f"{file}.*"):
+        if aux.suffix not in (".tex", ".struct"):
+            aux.unlink()
+
+
+def struct_diff(file):
+    """
+    Return a unified diff of the good and new structure trees for `file`
+    """
+    with open(f"{file}-good.struct") as good, open(f"{file}.struct") as new:
+        return "".join(
+            difflib.unified_diff(
+                good.readlines(),
+                new.readlines(),
+                fromfile=f"{file}-good.struct",
+                tofile=f"{file}.struct",
+            )
+        )
+
+
+def initialising_struct(file, options):
+    """
+    Create the good structure file for the tagging test `file`
+    """
+    make_struct(file, "-good.struct")
+    if not options.quiet:
+        print(f" - {example_number(file):<14} structure created ({file}-good.struct)")
+
+
+def updating_struct(file, options):
+    """
+    Create a new structure file for `file`, which is returned when it differs
+    from the good structure file so that it can be updated.
+    """
+    make_struct(file, ".struct")
+    diff = struct_diff(file)
+    if diff:
+        if options.diff:
+            print(diff)
+        return file
+
+    if not options.quiet:
+        print(f" - {example_number(file):<14} has not changed ({file}): NOT updated")
+    if not options.keep:
+        os.remove(f"{file}.struct")
+
+
+def checking_struct(file, options):
+    """
+    Check whether the structure tree for `file` agrees with the good structure tree
+    """
+    make_struct(file, ".struct")
+    example, kind = example_number(file).split(", ")
+    diff = struct_diff(file)
+    if diff:
+        bad_example = f" - {example:<13}: BAD {kind:<7} ({file})"
+        print(red_text(bad_example))
+        if options.diff or options.verbose:
+            print(diff)
+        return bad_example
+
+    elif not options.quiet:
+        print(f" - {example:<13}: OK  {kind:<7} ({file})")
+
+    if not options.keep:
+        os.remove(f"{file}.struct")
+
+
+def extracting_struct(file, options):
+    """
+    Make good structure files for any new tagging tests.
+    """
+    if not os.path.isfile(f"{file}-good.struct"):
+        initialising_struct(file, options)
+
+
+# possible action commands for the tagging tests
+TAGGING_ACTIONS = {
+    "checking": checking_struct,
+    "initialising": initialising_struct,
+    "extracting": extracting_struct,
+    "updating": updating_struct,
+}
+
 # possible action commands
 ACTIONS = {
     "checking": checking_image,
@@ -521,6 +726,23 @@ if __name__ == "__main__":
         help="Quiet mode: only print files with discrepancies (default: False)",
     )
 
+    suite = parser.add_mutually_exclusive_group()
+    suite.add_argument(
+        "-I",
+        "--images",
+        action="store_true",
+        default=False,
+        help="Only test the example and beamer images (default: test images and tagging)",
+    )
+    suite.add_argument(
+        "-T",
+        "--tagging",
+        action="store_true",
+        default=False,
+        help="Only test the PDF tagging of the files in tests/tagging"
+        " (default: test images and tagging)",
+    )
+
     parser.add_argument(
         "-t",
         "--threshold",
@@ -551,9 +773,20 @@ if __name__ == "__main__":
 
     options = parser.parse_args()
 
-    # if run from the atableau directory, cd into the tests directory
-    if os.path.basename(os.getcwd()) == "aTableau":
-        os.chdir("tests")
+    # work in the tests directory, which contains this script
+    tests_dir = Path(__file__).resolve().parent
+    os.chdir(tests_dir)
+
+    # Test the atableau.sty in this repository, rather than an installed
+    # copy, by putting the repository in TEXINPUTS after the current
+    # directory, so that the file being compiled is always the one in the
+    # current directory. The user's TEXINPUTS is kept, and the trailing
+    # separator adds the default paths.
+    repository = tests_dir.parent
+    os.environ["TEXINPUTS"] = (
+        f".{os.pathsep}{repository}{os.pathsep}"
+        f"{os.environ.get('TEXINPUTS', '')}{os.pathsep}"
+    )
 
     # help those who ask for help
     if options.help > 0:
@@ -566,9 +799,7 @@ if __name__ == "__main__":
 
     if not os.path.isfile("atableau-examples.tex"):
         print("Adding a symlink to atableau-examples.tex")
-        if os.path.isfile("atableau.tex"):
-            os.symlink("atableau.tex", "atableau-examples.tex")
-        elif os.path.isfile("../atableau.tex"):
+        if os.path.isfile("../atableau.tex"):
             os.symlink("../atableau.tex", "atableau-examples.tex")
         else:
             raise FileNotFoundError(
@@ -580,12 +811,16 @@ if __name__ == "__main__":
 
     if options.action == "extracting":
         print("Extracting example files from the aTableau manual")
-        example_files = find_example_files([""])
 
         # remove all of the old example files in case some names have changed
         for f in Path().glob("*.tex"):
             if f.stem != "atableau-examples":
                 f.unlink(missing_ok=True)
+
+        # and the old tagged examples, but not the hand-written tagging tests
+        for f in Path("tagging").glob("*.tex"):
+            if EXTRACTED_MARKER in f.read_text():
+                f.unlink()
 
         # extract the examples from the manual (and clean up latex files)
         run_command(
@@ -593,26 +828,57 @@ if __name__ == "__main__":
             " && latexmk -C atableau-examples"
         )
 
-    if options.action == "lastdiff" or (
-        options.action == "updating" and options.files == [""]
-    ):
-        # re-check exactly the files that failed last time (no wildcard
-        # matching: these are already-resolved file stems) and open a
-        # diff for any that are still bad, or (for a filename-less -u)
-        # update just those rather than every example
-        example_files = load_last_failures()
-        if not example_files:
-            print(
-                f"No failures recorded in {LAST_FAILURES_FILE}"
-                " -- run test_atableau.py first"
-            )
-            sys.exit()
-        if options.action == "lastdiff":
-            options.action = "checking"
-            options.diff = True
-    else:
-        # populate the list of examples that we need to look at
-        example_files = find_example_files(options.files)
+    # The image tests are in the tests directory, the beamer test is in
+    # tests/beamer, and the tagging tests are in tests/tagging. By default
+    # they are all run: -I selects the image and beamer tests and -T the
+    # tagging tests.
+    # The tagging tests have their own directory because extracting the
+    # examples from the manual removes the LaTeX files in tests.
+    suites = []
+    if not options.tagging:
+        suites.append(("example images", tests_dir, False))
+        suites.append(("beamer wrapper", tests_dir / "beamer", False))
+    if not options.images:
+        suites.append(("PDF tagging", tests_dir / "tagging", True))
 
-    # act on the example files
-    run_parallel_command(options, example_files)
+    # the beamer test uses a symbolic link to the beamer example
+    beamer_link = tests_dir / "beamer" / f"{BEAMER_FILE}.tex"
+
+    for title, directory, tagging in suites:
+        # each suite gets its own copy of the options because -l changes them
+        suite_options = copy.copy(options)
+        suite_options.tagging = tagging
+        os.chdir(directory)
+        heading = f"\nTesting {title} in {directory.relative_to(tests_dir.parent)}"
+
+        if suite_options.action == "lastdiff" or (
+            suite_options.action == "updating" and options.files == [""]
+        ):
+            # re-check exactly the files that failed last time (no wildcard
+            # matching: these are already-resolved file stems) and open a
+            # diff for any that are still bad, or (for a filename-less -u)
+            # update just those rather than every example
+            example_files = load_last_failures()
+            if not example_files:
+                print(heading)
+                print(
+                    f"No {title} failures recorded in {LAST_FAILURES_FILE}"
+                    " -- run test_atableau.py first"
+                )
+                continue
+            if suite_options.action == "lastdiff":
+                suite_options.action = "checking"
+                suite_options.diff = True
+        else:
+            # populate the list of examples that we need to look at
+            example_files = find_example_files(options.files)
+            if not example_files and options.files != [""]:
+                continue  # no matching files in this suite
+
+        if len(suites) > 1 and not options.quiet:
+            print(heading)
+
+        # act on the example files. When extracting, this creates the good
+        # files for any new examples, including the good structure files for
+        # the tagged examples that are displayed in the manual
+        run_parallel_command(suite_options, example_files)

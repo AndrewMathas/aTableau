@@ -1,0 +1,9 @@
+Document
+  text-unit
+    text
+      Formula
+        Span ActualText='Tableau: 12,3'
+      Formula
+        Span ActualText='Young diagram: 2'
+      Formula
+        Figure Alt='Alt text in maths'
