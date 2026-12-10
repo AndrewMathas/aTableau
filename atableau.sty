@@ -1,6 +1,6 @@
 % ---------------------------------------------------------------------------
 % aTableau - Andrew Mathas (C) 2022-2026
-% Modified: 21:52 Tuesday, 08 December 2026
+% Modified: 09:37 Thursday, 10 December 2026
 % ---------------------------------------------------------------------------
 %
 % A LaTeX package for symmetric group combinatorics:
@@ -121,7 +121,7 @@
   { Ribbon~specifications~must~be~of~the~form:~[optional~style]<row><col>~sequences~of~r's,~c's,~R's~and~C's~with~style}
 
 \msg_new:nnn { aTableau } { tagging-inside-tikzpicture }
-  { Ignoring~tagging~setting~'#1'~for~an~aTableau~command~inside~a~tikzpicture.~
+  { Ignoring~the~tagging~keys~of~an~aTableau~command~inside~a~tikzpicture.~
     Use~the~alt,~actualtext~or~artifact~options~of~the~tikzpicture~instead. }
 
 \msg_new:nnnn { aTableau } { inside-tikzpicture }
@@ -213,6 +213,8 @@
 \bool_new:N \l__aTableau_shifted_bool     % true if a shifted tableau
 \bool_new:N \l__aTableau_skew_border_bool % true if drawing skew border
 \bool_new:N \l__aTableau_skew_boxes_bool  % true if drawing skew boxes
+\bool_new:N \g__aTableau_tagging_bool      % true if the TikZ tagging keys are available
+\bool_new:N \l__aTableau_style_tags_bool  % keep styles in the default alt text when true
 \bool_new:N \l__aTableau_tabloid_bool     % true if a tabloid
 \bool_new:N \l__aTableau_traditional_bool % true if a traditional abacus
 
@@ -386,8 +388,18 @@
 \tl_new:N \l__aTableau_snobs_tl           % snob ribbons to add to tableau/diagram
 \tl_new:N \l__aTableau_starstyle_tl       % current star style in use
 \tl_new:N \l__aTableau_styled_nodes_tl    % token lists of nodes with non-default style
+\tl_new:N \l__aTableau_box_nodes_tl       % token list of tableau boxes with the default style
+\tl_new:N \l__aTableau_box_options_tl     % per-box options for the tableau boxes
+\tl_new:N \l__aTableau_node_mode_tl       % draw, fill and shade options for nodes in a scope
+\tl_new:N \g__aTableau_node_mode_tl       % used to return \l__aTableau_node_mode_tl from a group
+\tl_new:N \l__aTableau_bead_nodes_tl      % token list of abacus beads
+\tl_new:N \l__aTableau_ribbon_box_style_tl % style for the nodes in a ribbon, snob or path
+\tl_new:N \l__aTableau_styled_borders_tl  % borders of these nodes, drawn on top of ribbon walls
 \tl_new:N \l__aTableau_tag_kind_tl        % type of aTableau command, used for the default alt text
-\tl_new:N \l__aTableau_tag_source_tl      % arguments of the aTableau command, used for the default alt text
+\tl_new:N \l__aTableau_tag_first_tl       % first argument of the aTableau command, used for the default alt text
+\tl_new:N \l__aTableau_tag_second_tl      % second argument of the aTableau command, used for the default alt text
+\tl_new:N \l__aTableau_tag_append_tl      % text appended to the default alt text
+\tl_new:N \l__aTableau_tag_strip_tl       % tag source with the styles removed
 \tl_new:N \l__aTableau_tagging_tl         % tagging mode: auto, alt, actualtext, artifact, text or off
 \tl_new:N \l__aTableau_tick_tl            % abacus tick colour
 \tl_new:N \l__aTableau_tikz_after_tl      % TikZ commands for after the diagram
@@ -510,13 +522,18 @@
     aTableauBox/.style = {
         anchor         = center,
         inner~sep      = 0pt,
-        rotate         = \fp_use:N \l__aTableau_rotate_fp,
         minimum~height = \fp_use:N \l__aTableau_box_ht_fp cm,
         minimum~width  = \fp_use:N \l__aTableau_box_wd_fp cm,
         shape          = \l__aTableau_box_shape_tl,
         font           = \l__aTableau_box_font_tl,
         text           = \l__aTableau_box_text_tl,
     },
+    % The tableau, cover, skew, ribbon, snob, path and abacus bead styles are applied to
+    % a scope around these nodes, rather than to each node, because this is
+    % much faster. See \__aTableau_set_node_mode:n. The rotate key is not
+    % part of aTableau/aTableauBox because, in a scope, it would also rotate
+    % the coordinates of the nodes, so nodes in these scopes are rotated
+    % individually when rotate is non-zero.
     tableauBox/.style = {
         aTableau/aTableauBox,
         aTableau/innerWall,
@@ -699,6 +716,7 @@
     },
     youngBrick/.style = {
         aTableau/aTableauBox,
+        rotate = \fp_use:N \l__aTableau_rotate_fp,
         font      = \l__aTableau_brick_font_tl,
 
     },
@@ -1008,13 +1026,31 @@
 \cs_generate_variant:Nn \__aTableau_count_row:n {x}
 \cs_generate_variant:Nn \__aTableau_define_html_colour:nn {no}
 \cs_generate_variant:Nn \__aTableau_draw_tableau:n {V}
-\cs_generate_variant:Nn \__aTableau_put_tikz_node:nnnnn {neVnV,noVno}
+\cs_generate_variant:Nn \__aTableau_put_tikz_border:nnnn {nenV}
+\cs_generate_variant:Nn \__aTableau_tikz_key:nn {nV}
+\cs_generate_variant:Nn \__aTableau_put_tikz_node:nnnnn {neVnV,noVno,nVVnn,nVVnV}
+\cs_generate_variant:Nn \__aTableau_scope:nn {Vn}
+\cs_generate_variant:Nn \__aTableau_set_rotated_node_mode:n {V}
 \cs_generate_variant:Nn \__aTableau_set_bead_coordinates:nnn {nnV, non}
 \cs_generate_variant:Nn \__aTableau_set_bead_coordinates_int:nnn {nVV, nnV, nVn}
 \cs_generate_variant:Nn \__aTableau_set_box_coordinates:nnn {nVV, nVn, noo}
 \cs_generate_variant:Nn \__aTableau_set_partition:nn {nV}
 \cs_generate_variant:Nn \__aTableau_tl_build_put_right_braced:Nn { NV, Nx, No, Ne }
 \cs_generate_variant:Nn \__aTableau_tl_put_right_braced:Nn { NV, No }
+
+% tagging
+\cs_generate_variant:Nn \__aTableau_tagging_Abacus:nn {VV}
+\cs_generate_variant:Nn \__aTableau_tagging_Diagram:nn {VV}
+\cs_generate_variant:Nn \__aTableau_tagging_Multidiagram:nn {VV}
+\cs_generate_variant:Nn \__aTableau_tagging_Multitableau:nn {VV}
+\cs_generate_variant:Nn \__aTableau_tagging_RibbonTableau:nn {VV}
+\cs_generate_variant:Nn \__aTableau_tagging_ShiftedDiagram:nn {VV}
+\cs_generate_variant:Nn \__aTableau_tagging_ShiftedTableau:nn {VV}
+\cs_generate_variant:Nn \__aTableau_tagging_SkewDiagram:nn {VV}
+\cs_generate_variant:Nn \__aTableau_tagging_SkewTableau:nn {VV}
+\cs_generate_variant:Nn \__aTableau_tagging_Tableau:nn {VV}
+\cs_generate_variant:Nn \__aTableau_tagging_Tabloid:nn {VV}
+\cs_generate_variant:Nn \__aTableau_tagging_YoungWall:nn {VV}
 
 % ---------------------------------------------------------------------------
 % utility functions
@@ -2018,6 +2054,20 @@
     \tl_put_right:cn {l__aTableau_#1_tl} { {\__aTableau_entry:n {#5}}; }
 }
 
+% usage: \__aTableau_tikz_key:nn {key} {value}
+% Set a tikz key, mainly so that the value can be given by a variable
+\cs_new_protected:Npn \__aTableau_tikz_key:nn #1 #2 { \tikzset { #1 = {#2} } }
+
+% usage: \__aTableau_put_tikz_border:nnnn {token list} {style} {fp-coordinate name} {entry}
+% Like \__aTableau_put_tikz_node:nnnnn except that the node is unnamed and its
+% entry is a \phantom, so that it draws only the border of a node of that size
+\cs_new_protected:Nn \__aTableau_put_tikz_border:nnnn
+{
+    \tl_put_right:cn {l__aTableau_#1_tl} {\node[#2] at}
+    \tl_put_right:ce {l__aTableau_#1_tl} {(\fp_use:c {l__aTableau_x#3_fp}, \fp_use:c {l__aTableau_y#3_fp})}
+    \tl_put_right:cn {l__aTableau_#1_tl} { {\phantom{\__aTableau_entry:n {#4}}}; }
+}
+
 % usage: \__aTableau_draw_label:
 % Add the label to a picture
 \cs_new_protected:Nn \__aTableau_draw_label:
@@ -2036,52 +2086,50 @@
 }
 
 % usage: \__aTableau_draw_cover_boxes:
-% Draw the cover boxes using ribbons
+% Draw the cover boxes inside a scope that applies aTableau/coverBox
 \cs_new_protected:Nn \__aTableau_draw_cover_boxes:
 {
-   % override the ribbon style inside this group: append so that we
-   % don't lose offsets used by the border
-   \tikzset{aTableau/ribbonBox/.style=aTableau/coverBox}
-   \tikzset{aTableau/ribbon/.append~style={draw=none,fill=none}}
+   \tl_clear:N \l__aTableau_box_nodes_tl
+   \__aTableau_set_rotated_node_mode:n {aTableau/coverBox}
    \int_zero:N \l__aTableau_r_int
    \seq_map_inline:Nn \l__aTableau_cover_seq
    {
       \int_incr:N \l__aTableau_r_int
-      \int_set:No \l__aTableau_row_int { 0\seq_item:NV \l__aTableau_shape_seq \l__aTableau_r_int }
-      \int_compare:nNnT {##1} > {\l__aTableau_row_int}
-      {
-        \tl_clear:N \l_tmpa_tl
-        \tl_put_right:Ne \l_tmpa_tl { {\int_use:N \l__aTableau_r_int} }
-        \tl_put_right:Ne \l_tmpa_tl { {##1} }
-        \tl_put_right:Ne \l_tmpa_tl { \prg_replicate:nn {##1-\l__aTableau_row_int-1} {c} }
-        \__aTableau_add_ribbon:nV {ribbon} \l_tmpa_tl
-      }
+      \__aTableau_put_row_boxes:nnn
+          { \l__aTableau_r_int-1 }
+          { 0\seq_item:NV \l__aTableau_shape_seq \l__aTableau_r_int }
+          { ##1-1 }
    }
+   \__aTableau_scope:nn {aTableau/coverBox} { \l__aTableau_box_nodes_tl }
 }
 
 % usage: \__aTableau_draw_skew_boxes:
-% Draw the skew boxes using ribbons
+% Draw the skew boxes inside a scope that applies aTableau/skewBox
 \cs_new_protected:Nn \__aTableau_draw_skew_boxes:
 {
-   \group_begin:
-     % override the ribbon style inside this group: append so that we
-     % don't lose offsets used by the border
-     \tikzset{aTableau/ribbonBox/.style=aTableau/skewBox}
-     \tikzset{aTableau/ribbon/.append~style={draw=none,fill=none}}
-     \int_zero:N \l__aTableau_r_int
-     \seq_map_inline:Nn \l__aTableau_skew_seq
-     {
-        \int_incr:N \l__aTableau_r_int
-        \int_compare:nNnT {##1} > {0}
-        {
-          \tl_clear:N \l_tmpa_tl
-          \tl_put_right:Ne \l_tmpa_tl { {\int_use:N \l__aTableau_r_int} }
-          \tl_put_right:Ne \l_tmpa_tl { {##1} }
-          \tl_put_right:Ne \l_tmpa_tl { \prg_replicate:nn {##1-1} {c} }
-          \__aTableau_add_ribbon:nV {ribbon} \l_tmpa_tl
-        }
-     }
-   \group_end:
+   \tl_clear:N \l__aTableau_box_nodes_tl
+   \__aTableau_set_rotated_node_mode:n {aTableau/skewBox}
+   \int_zero:N \l__aTableau_r_int
+   \seq_map_inline:Nn \l__aTableau_skew_seq
+   {
+      \int_incr:N \l__aTableau_r_int
+      \__aTableau_put_row_boxes:nnn { \l__aTableau_r_int-1 } {0} { ##1-1 }
+   }
+   \__aTableau_scope:nn {aTableau/skewBox} { \l__aTableau_box_nodes_tl }
+}
+
+% usage: \__aTableau_put_row_boxes:nnn {row} {first column} {last column}
+% Add empty box nodes in columns first,...,last of the row to
+% \l__aTableau_box_nodes_tl. The indices are integer expressions, starting
+% from 0, and nothing is added when last < first. The boxes are added from
+% right to left so that the dash patterns of shared walls are unchanged.
+\cs_new_protected:Npn \__aTableau_put_row_boxes:nnn #1 #2 #3
+{
+   \int_step_inline:nnnn {#3} {-1} {#2}
+   {
+      \__aTableau_set_box_coordinates:nnn {l} {#1} {##1}
+      \__aTableau_put_tikz_node:nVVnn {box_nodes} \l__aTableau_node_mode_tl \l__aTableau_name_tl {l} {}
+   }
 }
 
 % usage: \__aTableau_add_row_ends: increment the (xa,ya) and (xb,yb) coordinates down
@@ -2156,8 +2204,10 @@
     % in finalise_tableau
     \seq_clear:N \l__aTableau_shape_seq
 
-    % the styled boxes are drawn at the end
+    % the boxes are drawn at the end
+    \tl_clear:N \l__aTableau_box_nodes_tl
     \tl_clear:N \l__aTableau_styled_nodes_tl
+    \__aTableau_set_rotated_node_mode:n {aTableau/tableauBox}
 
     % set initial row and column
     \int_zero:N \l__aTableau_row_int
@@ -2179,8 +2229,8 @@
     % commas and the style simultaneously.
     \__aTableau_peek_tableau:w #1 \q_recursion_tail \q_recursion_stop
 
-    % add the nodes with style
-    \l__aTableau_styled_nodes_tl
+    % add the boxes, with the styled boxes on top
+    \__aTableau_draw_box_nodes:
 
     % add the labels, ribbons, snobs and border
     \__aTableau_finalise_tableau:
@@ -2562,18 +2612,71 @@
     % when colours is used, set the box fill colour
     \__aTableau_set_box_fill:nn \l__aTableau_row_int \l__aTableau_col_int
 
+    % the per-box options: the fill colour changes from box to box when the
+    % colours key is used
+    \tl_set_eq:NN \l__aTableau_box_options_tl \l__aTableau_node_mode_tl
+    \cs_if_eq:NNF \__aTableau_set_box_fill:nn \use_none:nn
+      { \tl_put_right:Ne \l__aTableau_box_options_tl { fill = \l__aTableau_box_fill_tl } }
     \tl_if_empty:nTF {#1}
-    {   % draw box if it has the default styling
-        \node[aTableau/tableauBox] (\l__aTableau_name_tl)
-            at (\fp_use:N\l__aTableau_xl_fp, \fp_use:N\l__aTableau_yl_fp)
-            {\__aTableau_entry:n{#2}};
+    {   % save the node to \l__aTableau_box_nodes_tl if it has the default styling
+        \__aTableau_put_tikz_node:nVVnn {box_nodes} \l__aTableau_box_options_tl \l__aTableau_name_tl {l} {#2}
     }
     {   % save the node to \l__aTableau_styled_nodes_tl if it is styled
-        \__aTableau_put_tikz_node:noVno {styled_nodes} {aTableau/tableauBox,#1} \l__aTableau_name_tl {l} {#2}
+        \tl_put_right:Nn \l__aTableau_box_options_tl {,#1}
+        \__aTableau_put_tikz_node:nVVnn {styled_nodes} \l__aTableau_box_options_tl \l__aTableau_name_tl {l} {#2}
     }
     % look for the next entry, or finish
     \int_incr:N \l__aTableau_col_int
     \__aTableau_peek_tableau:w
+}
+
+% usage: \__aTableau_set_node_mode:n {tikz style}
+% Applying a style to every node is slow, so the tableau boxes, the nodes in
+% ribbons, snobs and paths, and the abacus beads are drawn inside a scope
+% that applies their style once. The nodes inherit the colours, line width,
+% shape, size and font from the scope but, in TikZ, a node is only drawn,
+% filled or shaded when its own options say so. This function sets
+% \l__aTableau_node_mode_tl to the draw, fill and shade options given by the
+% style, together with the rotation of the nodes when this is non-zero,
+% which are then given to each node in the scope.
+\cs_new_protected:Npn \__aTableau_set_node_mode:n #1
+{
+    \group_begin:
+        \cs_set_eq:NN \tikz@mode \prg_do_nothing:
+        \tikzset{#1}
+        \legacy_if_set_false:n {tikz@mode@draw}
+        \legacy_if_set_false:n {tikz@mode@fill}
+        \legacy_if_set_false:n {tikz@mode@shade}
+        \tikz@mode
+        \tl_gset:Ne \g__aTableau_node_mode_tl
+        {
+            \legacy_if:nT {tikz@mode@draw}  { draw, }
+            \legacy_if:nT {tikz@mode@fill}  { fill, }
+            \legacy_if:nT {tikz@mode@shade} { shade, }
+        }
+    \group_end:
+    \tl_set_eq:NN \l__aTableau_node_mode_tl \g__aTableau_node_mode_tl
+}
+
+% usage: \__aTableau_set_rotated_node_mode:n {tikz style}
+% As \__aTableau_set_node_mode:n, and also rotate the nodes when rotate is
+% non-zero
+\cs_new_protected:Npn \__aTableau_set_rotated_node_mode:n #1
+{
+    \__aTableau_set_node_mode:n {#1}
+    \fp_compare:nNnF \l__aTableau_rotate_fp = 0
+      { \tl_put_right:Ne \l__aTableau_node_mode_tl { rotate = \fp_use:N \l__aTableau_rotate_fp, } }
+}
+
+% usage: \__aTableau_draw_box_nodes:
+% Draw the tableau boxes inside a scope that applies aTableau/tableauBox, with
+% the styled boxes on top of the boxes with the default style
+\cs_new_protected:Nn \__aTableau_draw_box_nodes:
+{
+    \begin{scope}[aTableau/tableauBox]
+        \l__aTableau_box_nodes_tl
+        \l__aTableau_styled_nodes_tl
+    \end{scope}
 }
 
 % usage: \__aTableau_draw_entry:nn [style] {entry}
@@ -3410,25 +3513,44 @@
 \cs_set_eq:NN \__aTableau_initialise_snob_head: \__aTableau_initialise_ribbon_head:
 
 % \__aTableau_draw_ribbon: use the various sequences we have constructed
-% to draw the ribbon. We first place the nodes with default styling and
-% no text, then draw the ribbon with its supplied style and then,
-% finally, add the nodes with custom styling or text.
+% to draw the ribbon, path or snob. A path is drawn first, and then the
+% nodes are placed on top of it. Ribbons and snobs are closed regions, which
+% are drawn in four steps:
+%   1. fill the region using the ribbon style, without drawing its wall
+%   2. place the nodes, first those with default styling and no text and
+%      then the nodes with custom styling or text
+%   3. draw the wall of the region, so that the fills of the nodes do not
+%      cover half of the wall, which made the walls of filled boxes thinner
+%      than the walls of unfilled boxes
+%   4. redraw the borders of the nodes with custom styling, so that these
+%      borders take precedence over the wall of the ribbon
 \cs_new_protected:Nn \__aTableau_draw_ribbon:
 {
     % construct the ribbon boundary in \l__aTableau_ribbon_path_tl
     \use:c { __aTableau_finalise_ \l__aTableau_ribbon_type_tl :}
 
-    % draw the ribbon boundary, applying any style
-    \exp_last_unbraced:Ne \draw { [aTableau/\l__aTableau_ribbon_type_tl, \l__aTableau_ribbon_style_tl] } \l__aTableau_ribbon_path_tl;
+    \str_if_eq:VnTF \l__aTableau_ribbon_type_tl {path}
+    {   % draw the path, applying any style
+        \exp_last_unbraced:Ne \draw { [aTableau/\l__aTableau_ribbon_type_tl, \l__aTableau_ribbon_style_tl] } \l__aTableau_ribbon_path_tl;
+    }
+    {   % fill the ribbon, applying any style, but do not draw its wall
+        \exp_last_unbraced:Ne \path { [aTableau/\l__aTableau_ribbon_type_tl, \l__aTableau_ribbon_style_tl, draw=none] } \l__aTableau_ribbon_path_tl;
+    }
 
     % Now we add the nodes in the ribbon with the default styling (or
     % unstyled), and styled nodes in the ribbon. To do this we build the two
     % token lists \l__aTableau_unstyled_nodes_tl and
     % \l__aTableau_styled_nodes_tl for these two types of nodes
     \tl_clear:N \l__aTableau_styled_nodes_tl
+    \tl_clear:N \l__aTableau_styled_borders_tl
     \tl_clear:N \l__aTableau_unstyled_nodes_tl
     % use ribbon_box, snob_box or path_box
     \tl_set_eq:Nc \l_tmpc_tl { l__aTableau_\l__aTableau_ribbon_type_tl  _box_tl }
+
+    % the nodes are drawn in a scope that applies the box style of the ribbon
+    \tl_set:Ne \l__aTableau_ribbon_box_style_tl { aTableau/\l__aTableau_ribbon_type_tl Box, }
+    \tl_put_right:NV \l__aTableau_ribbon_box_style_tl \l__aTableau_ribbon_style_tl
+    \__aTableau_set_rotated_node_mode:V \l__aTableau_ribbon_box_style_tl
 
     \seq_map_inline:Nn \l__aTableau_styles_seq
     {
@@ -3446,16 +3568,29 @@
         \__aTableau_set_box_coordinates:nVV {l} \l__aTableau_row_int \l__aTableau_col_int
         \tl_if_empty:oTF {##1\l_tmpa_tl}
         {   % nodes with default style and no text are added to \l__aTableau_unstyled_nodes_tl
-            \__aTableau_put_tikz_node:neVnV {unstyled_nodes} {aTableau/\l__aTableau_ribbon_type_tl Box,\l__aTableau_ribbon_style_tl} \l__aTableau_name_tl {l} \l_tmpc_tl
+            \__aTableau_put_tikz_node:nVVnV {unstyled_nodes} \l__aTableau_node_mode_tl \l__aTableau_name_tl {l} \l_tmpc_tl
         }
         {   % nodes with styling are added to \l__aTableau_styled_nodes_tl
-            \__aTableau_put_tikz_node:neVnV {styled_nodes} {aTableau/\l__aTableau_ribbon_type_tl Box,\l__aTableau_ribbon_style_tl,##1} \l__aTableau_name_tl {l} \l_tmpa_tl
+            \__aTableau_put_tikz_node:neVnV {styled_nodes} {\l__aTableau_node_mode_tl ##1} \l__aTableau_name_tl {l} \l_tmpa_tl
+            % and their borders to \l__aTableau_styled_borders_tl: the
+            % phantom entry gives the border the same size as the node
+            \__aTableau_put_tikz_border:nenV {styled_borders} {\l__aTableau_node_mode_tl ##1,fill=none,shade=false} {l} \l_tmpa_tl
         }
     }
 
-    % finally, add the unstyled and the styled nodes on top of the ribbon
-    \l__aTableau_unstyled_nodes_tl
-    \l__aTableau_styled_nodes_tl
+    % add the unstyled and the styled nodes on top of the ribbon
+    \__aTableau_scope:Vn \l__aTableau_ribbon_box_style_tl
+    {
+        \l__aTableau_unstyled_nodes_tl
+        \l__aTableau_styled_nodes_tl
+    }
+
+    % finally, for ribbons and snobs, draw the wall and then the borders of the styled nodes
+    \str_if_eq:VnF \l__aTableau_ribbon_type_tl {path}
+    {
+        \exp_last_unbraced:Ne \path { [aTableau/\l__aTableau_ribbon_type_tl, \l__aTableau_ribbon_style_tl, fill=none, shade=false] } \l__aTableau_ribbon_path_tl;
+        \__aTableau_scope:Vn \l__aTableau_ribbon_box_style_tl { \l__aTableau_styled_borders_tl }
+    }
 }
 
 % ---------------------------------------------------------------------------
@@ -3463,9 +3598,32 @@
 
 % usage: __aTableau_abacus_bead:nnn {style} {coord} {entry}
 % Draw an abacus bead given its style, coordinates (x#2_fp, y#2_fp), and entry
+% The beads are added to \l__aTableau_bead_nodes_tl and are drawn by
+% \__aTableau_draw_bead_nodes: inside a scope that applies aTableau/abacusBead
 \cs_new_protected:Npn \__aTableau_abacus_bead:nnn #1 #2 #3
 {
-    \node[aTableau/abacusBead, #1] at (\fp_use:c{l__aTableau_x#2_fp},\fp_use:c{l__aTableau_y#2_fp}) {\__aTableau_entry:n {#3}};
+    \tl_put_right:Nn \l__aTableau_bead_nodes_tl { \node [ }
+    \tl_put_right:NV \l__aTableau_bead_nodes_tl \l__aTableau_node_mode_tl
+    \tl_put_right:Nn \l__aTableau_bead_nodes_tl { #1 ] }
+    \tl_put_right:Ne \l__aTableau_bead_nodes_tl
+      { at (\fp_use:c{l__aTableau_x#2_fp},\fp_use:c{l__aTableau_y#2_fp}) }
+    \tl_put_right:Nn \l__aTableau_bead_nodes_tl { {\__aTableau_entry:n {#3}}; }
+}
+
+% usage: \__aTableau_draw_bead_nodes:
+% Draw the abacus beads in a scope that applies aTableau/abacusBead
+\cs_new_protected:Nn \__aTableau_draw_bead_nodes:
+{
+    \begin{scope}[aTableau/abacusBead]
+        \l__aTableau_bead_nodes_tl
+    \end{scope}
+}
+
+% usage: \__aTableau_scope:nn {tikz style} {code}
+% Run code inside a scope with the given style
+\cs_new_protected:Npn \__aTableau_scope:nn #1 #2
+{
+    \begin{scope}[#1] #2 \end{scope}
 }
 
 % usage: \__aTableau_standard_end:nnnn {style} {initial coordinate} {offset} {±1}
@@ -3946,6 +4104,9 @@
     \seq_set_eq:NN \l__aTableau_bead_shape_seq  \l__aTableau_shape_seq
     \seq_set_eq:NN \l__aTableau_bead_styles_seq \l__aTableau_styles_seq
     \seq_set_eq:NN \l__aTableau_bead_texts_seq  \l__aTableau_texts_seq
+    % the beads are drawn after this loop in a scope with the bead style
+    \tl_clear:N \l__aTableau_bead_nodes_tl
+    \__aTableau_set_node_mode:n {aTableau/abacusBead}
     \int_step_inline:nn { \l__aTableau_beads_int } % finally, add the beads, with labels and styles
     {
         \seq_pop_left:NN \l__aTableau_bead_shape_seq \l_tmpa_tl
@@ -3968,17 +4129,17 @@
                 \str_case:VnF \l__aTableau_show_tl
                 {
                   {beads}
-                      { \tl_set:No \l_tmpa_tl { \int_use:N\l_tmpa_int } }
+                      { \tl_set:Ne \l_tmpa_tl { \int_use:N\l_tmpa_int } }
                   {residues}
                       {
                            \int_set:Nn \l_tmpb_int { \l__aTableau_charge_int+\l_tmpa_int-\l__aTableau_beads_int }
-                           \tl_set:No \l_tmpa_tl { \__aTableau_residue:nn {\l_tmpb_int} {\l__aTableau_e_int} }
+                           \tl_set:Ne \l_tmpa_tl { \__aTableau_residue:nn {\l_tmpb_int} {\l__aTableau_e_int} }
                       }
                   {rows}
                       {
                           % find the correct index of the beta number \l_tmpa_int in
                           \int_zero:N \l__aTableau_r_int
-                          \tl_set:No \l_tmpa_tl {\int_use:N \l_tmpa_int}
+                          \tl_set:Ne \l_tmpa_tl {\int_use:N \l_tmpa_int}
                           \seq_map_inline:Nn \l__aTableau_rcs_seq
                           {
                               \int_incr:N \l__aTableau_r_int
@@ -3986,8 +4147,8 @@
                               {
                                   \int_set:Nn \l_tmpb_int { \l_tmpa_int+\l__aTableau_r_int-\l__aTableau_beads_int } % corresponding part
                                   \int_compare:nNnTF {\l_tmpb_int} > {0}
-                                  { \tl_set:No \l_tmpa_tl { \int_use:N \l__aTableau_r_int } }
-                                  { \tl_set:No \l_tmpa_tl { {-} } }
+                                  { \tl_set:Ne \l_tmpa_tl { \int_use:N \l__aTableau_r_int } }
+                                  { \tl_set:Ne \l_tmpa_tl { {-} } }
                                   \seq_map_break:
                               }
                            }
@@ -3996,13 +4157,13 @@
                       {
                           % find the correct index of the beta number \l_tmpa_int in
                           \int_zero:N \l__aTableau_r_int
-                          \tl_set:No \l_tmpa_tl {\int_use:N \l_tmpa_int}
+                          \tl_set:Ne \l_tmpa_tl {\int_use:N \l_tmpa_int}
                           \seq_map_inline:Nn \l__aTableau_rcs_seq
                           {
                               \int_incr:N \l__aTableau_r_int
                               \tl_if_eq:VnT \l_tmpa_tl {####1}
                               {
-                                  \tl_set:No \l_tmpa_tl { \int_eval:n {\l_tmpa_int+\l__aTableau_r_int-\l__aTableau_beads_int }  }% corresponding part
+                                  \tl_set:Ne \l_tmpa_tl { \int_eval:n {\l_tmpa_int+\l__aTableau_r_int-\l__aTableau_beads_int }  }% corresponding part
                                   \seq_map_break:
                               }
                           }
@@ -4016,6 +4177,7 @@
             }
         }
     }
+    \__aTableau_draw_bead_nodes:
 
     % remove dotted rows and columns
     \seq_if_empty:NF \l__aTableau_dotted_rows_seq \__aTableau_remove_dotted_abacus_rows:
@@ -4212,6 +4374,11 @@
     actualtext .value_required:n = true,
     artifact .code:n = { \tl_set:Nn \l__aTableau_tagging_tl {artifact} },
     artifact .value_forbidden:n = true,
+    tag~append .tl_set:N = \l__aTableau_tag_append_tl,
+    tag~append .value_required:n = true,
+    style~tags .bool_set:N = \l__aTableau_style_tags_bool,
+    style~tags .default:n = true,
+    style~tags .initial:n = false,
 
     % set the beamer command \only, \uncover, ...
     beamer .choices:nn = { invisible, only, onslide, uncover, visible }{
@@ -4872,80 +5039,189 @@
 %
 % When tagging is enabled with \DocumentMetadata, LaTeX tags each TikZ picture
 % according to the TikZ keys alt, actualtext, artifact and tagging-setup, which
-% are defined by latex-lab-testphase-tikz. The existence of
-% \l__tikz_tagging_alt_tl is used to test whether this code is loaded. TikZ's
+% are defined by latex-lab-testphase-tikz. Whether these keys exist is
+% tested at the start of the document. TikZ's
 % default "text" mode tags every entry of a tableau as separate content, which
 % is meaningless to a screen reader, so by default aTableau pictures are tagged
 % as figures with alternative text (or with actual text in maths mode).
 
+% usage: \__aTableau_set_tag_source:nn {first argument} {second argument}
+% Record the arguments of an aTableau command that are used in its default
+% tag. These are the arguments given in the {tag source} argument of the
+% command wrappers below, where the second argument is empty for commands
+% with only one mandatory argument.
+\cs_new_protected:Npn \__aTableau_set_tag_source:nn #1 #2
+{
+    \tl_set:Nn \l__aTableau_tag_first_tl {#1}
+    \tl_set:Nn \l__aTableau_tag_second_tl {#2}
+}
+
+% usage: \__aTableau_tagging_<command type>:nn {first argument} {second argument}
+% Set \l_tmpa_tl to the default alt/actual text for each type of aTableau
+% command, using the arguments recorded by \__aTableau_set_tag_source:nn
+\cs_new_protected:Nn \__aTableau_tagging_Abacus:nn
+{
+    \tl_set:Ne \l_tmpa_tl { Abacus~with~ \tl_to_str:n {#1} ~runners~and~bead~positions~ \tl_to_str:n {#2} }
+}
+\cs_new_protected:Nn \__aTableau_tagging_Diagram:nn
+{
+    \tl_set:Ne \l_tmpa_tl { Young~diagram~of~shape~ \tl_to_str:n {#1} }
+}
+\cs_new_protected:Nn \__aTableau_tagging_Multidiagram:nn
+{
+    \tl_set:Ne \l_tmpa_tl { Multidiagram~of~shape~ \tl_to_str:n {#1} }
+}
+\cs_new_protected:Nn \__aTableau_tagging_Multitableau:nn
+{
+    \tl_set:Ne \l_tmpa_tl { Multitableau~with~entries~ \tl_to_str:n {#1} }
+}
+\cs_new_protected:Nn \__aTableau_tagging_RibbonTableau:nn
+{
+    \tl_set:Ne \l_tmpa_tl { Ribbon~tableau~with~ribbons~ \tl_to_str:n {#1} }
+}
+\cs_new_protected:Nn \__aTableau_tagging_ShiftedDiagram:nn
+{
+    \tl_set:Ne \l_tmpa_tl { Shifted~diagram~of~shape~ \tl_to_str:n {#1} }
+}
+\cs_new_protected:Nn \__aTableau_tagging_ShiftedTableau:nn
+{
+    \tl_set:Ne \l_tmpa_tl { Shifted~tableau~with~entries~ \tl_to_str:n {#1} }
+}
+\cs_new_protected:Nn \__aTableau_tagging_SkewDiagram:nn
+{
+    \tl_set:Ne \l_tmpa_tl { Skew~diagram~of~shape~ \tl_to_str:n {#2} / \tl_to_str:n {#1} }
+}
+\cs_new_protected:Nn \__aTableau_tagging_SkewTableau:nn
+{
+    \tl_set:Ne \l_tmpa_tl { Skew~tableau~of~inner~shape~ \tl_to_str:n {#1} ~with~entries~ \tl_to_str:n {#2} }
+}
+\cs_new_protected:Nn \__aTableau_tagging_Tableau:nn
+{
+    \tl_set:Ne \l_tmpa_tl { Tableau~with~entries~ \tl_to_str:n {#1} }
+}
+\cs_new_protected:Nn \__aTableau_tagging_Tabloid:nn
+{
+    \tl_set:Ne \l_tmpa_tl { Tabloid~with~entries~ \tl_to_str:n {#1} }
+}
+\cs_new_protected:Nn \__aTableau_tagging_YoungWall:nn
+{
+    \tl_set:Ne \l_tmpa_tl { Young~wall~with~entries~ \tl_to_str:n {#1} }
+}
+
+% usage: \__aTableau_strip_styles:N <tl var>
+% Remove the [style] and (style) specifications from the token list
+% variable, using the delimited-argument loops below. Styles inside braces
+% are kept because TeX does not look inside braces for delimiters.
+\cs_new_protected:Npn \__aTableau_strip_styles:N #1
+{
+    \tl_clear:N \l__aTableau_tag_strip_tl
+    \exp_last_unbraced:NNV \__aTableau_strip_square:w \prg_do_nothing: #1
+      [ \q_recursion_tail ] \q_recursion_stop
+    \tl_set_eq:NN #1 \l__aTableau_tag_strip_tl
+    \tl_clear:N \l__aTableau_tag_strip_tl
+    \exp_last_unbraced:NNV \__aTableau_strip_round:w \prg_do_nothing: #1
+      ( \q_recursion_tail ) \q_recursion_stop
+    \tl_set_eq:NN #1 \l__aTableau_tag_strip_tl
+}
+
+% usage: \__aTableau_strip_square:w \prg_do_nothing: <tokens> [ \q_recursion_tail ] \q_recursion_stop
+% Append the tokens before the next [style] to \l__aTableau_tag_strip_tl.
+% The leading \prg_do_nothing: stops TeX from removing the braces when #1
+% is a single braced group, and the o-expansion removes it again.
+\cs_new_protected:Npn \__aTableau_strip_square:w #1 [ #2 ]
+{
+    \tl_put_right:No \l__aTableau_tag_strip_tl {#1}
+    \quark_if_recursion_tail_stop:n {#2}
+    \__aTableau_strip_square:w \prg_do_nothing:
+}
+
+% usage: \__aTableau_strip_round:w \prg_do_nothing: <tokens> ( \q_recursion_tail ) \q_recursion_stop
+% As for \__aTableau_strip_square:w, but for the (style) of ribbons
+\cs_new_protected:Npn \__aTableau_strip_round:w #1 ( #2 )
+{
+    \tl_put_right:No \l__aTableau_tag_strip_tl {#1}
+    \quark_if_recursion_tail_stop:n {#2}
+    \__aTableau_strip_round:w \prg_do_nothing:
+}
+
 % usage: \__aTableau_tagging_default_text: : set \l_tmpa_tl to the default
-% alt/actual text, which is the type of command followed by its LaTeX source
+% alt/actual text for the current aTableau command, followed by the text of
+% the tag append key, when it is not empty. Styles are removed from the
+% default text unless the style tags key is true.
 \cs_new_protected:Nn \__aTableau_tagging_default_text:
 {
-    \str_if_eq:VnTF \l__aTableau_tag_kind_tl {Abacus}
+    \bool_if:NF \l__aTableau_style_tags_bool
     {
-        \tl_set:Ne \l_tmpa_tl
-        {
-            Abacus~with~ \tl_to_str:e { \tl_item:Nn \l__aTableau_tag_source_tl {1} }
-            \c_space_tl runners:~ \tl_to_str:e { \tl_item:Nn \l__aTableau_tag_source_tl {2} }
-        }
+        \__aTableau_strip_styles:N \l__aTableau_tag_first_tl
+        \__aTableau_strip_styles:N \l__aTableau_tag_second_tl
     }
+    \use:c { __aTableau_tagging_ \l__aTableau_tag_kind_tl :VV }
+      \l__aTableau_tag_first_tl \l__aTableau_tag_second_tl
+    \tl_if_blank:VF \l__aTableau_tag_append_tl
+      { \tl_put_right:Ne \l_tmpa_tl { .~ \tl_to_str:V \l__aTableau_tag_append_tl } }
+}
+
+
+% usage: \__aTableau_set_tagging: : apply the aTableau tagging keys to the
+% next TikZ picture. This does nothing unless the TikZ tagging keys are
+% available, which is decided at the start of the document; see below.
+\cs_new_eq:NN \__aTableau_set_tagging: \prg_do_nothing:
+
+% usage: \__aTableau_set_tagging_keys: : the version of
+% \__aTableau_set_tagging: used when PDF tagging is available
+\cs_new_protected:Nn \__aTableau_set_tagging_keys:
+{
+    \tl_set_eq:NN \l_tmpb_tl \l__aTableau_tagging_tl
+    \str_if_eq:VnT \l_tmpb_tl {auto}
     {
-        \tl_set:Ne \l_tmpa_tl
+        \mode_if_math:TF
+          { \tl_set:Nn \l_tmpb_tl {actualtext} }
+          { \tl_set:Nn \l_tmpb_tl {alt} }
+    }
+    \str_case:Vn \l_tmpb_tl
+    {
+        {alt}
         {
-            \str_case:Vn \l__aTableau_tag_kind_tl
-            {
-                {Diagram}         {Young~diagram}
-                {Multidiagram}    {Multidiagram}
-                {Multitableau}    {Multitableau}
-                {RibbonTableau}   {Ribbon~tableau}
-                {ShiftedDiagram}  {Shifted~diagram}
-                {ShiftedTableau}  {Shifted~tableau}
-                {SkewDiagram}     {Skew~diagram}
-                {SkewTableau}     {Skew~tableau}
-                {Tableau}         {Tableau}
-                {Tabloid}         {Tabloid}
-                {YoungWall}       {Young~wall}
-            }
-            :~ \tl_to_str:e { \tl_item:Nn \l__aTableau_tag_source_tl {1} }
+            \tl_if_blank:VTF \l__aTableau_alt_tl
+              { \__aTableau_tagging_default_text: }
+              { \tl_set_eq:NN \l_tmpa_tl \l__aTableau_alt_tl }
+            \__aTableau_tikz_key:nV {alt} \l_tmpa_tl
         }
+        {actualtext}
+        {
+            \tl_if_blank:VTF \l__aTableau_actualtext_tl
+              { \__aTableau_tagging_default_text: }
+              { \tl_set_eq:NN \l_tmpa_tl \l__aTableau_actualtext_tl }
+            \__aTableau_tikz_key:nV {actualtext} \l_tmpa_tl
+        }
+        {artifact} { \tikzset { artifact } }
+        {text}     { \tikzset { tagging-setup = {text} } }
+        {off}      { \tikzset { tagging-setup = {off} } }
     }
 }
 
-% usage: \__aTableau_set_tagging: : apply the aTableau tagging keys to the
-% next TikZ picture. This does nothing unless PDF tagging is enabled.
-\cs_new_protected:Nn \__aTableau_set_tagging:
+% The TikZ keys tagging-setup, alt, actualtext and artifact are defined by
+% latex-lab-testphase-tikz, which is loaded by \DocumentMetadata in recent
+% versions of LaTeX. Since pgf 3.1.12, TikZ defines alt, actualtext and
+% artifact as keys that do nothing, so we test for tagging-setup instead,
+% and check that tagging is active. \tag_if_active:TF is not defined by
+% older versions of LaTeX unless tagpdf is loaded. Doing this at the end of
+% the begindocument hook, rather than when atableau.sty is read, makes this
+% independent of the package loading order.
+\hook_gput_code:nnn {begindocument/end} {aTableau}
 {
-    \cs_if_exist:NT \l__tikz_tagging_alt_tl
+    \pgfkeysifdefined {/tikz/tagging-setup/.@cmd}
     {
-        \tl_set_eq:NN \l_tmpb_tl \l__aTableau_tagging_tl
-        \str_if_eq:VnT \l_tmpb_tl {auto}
+        \cs_if_exist:NT \tag_if_active:TF
         {
-            \mode_if_math:TF
-              { \tl_set:Nn \l_tmpb_tl {actualtext} }
-              { \tl_set:Nn \l_tmpb_tl {alt} }
-        }
-        \str_case:Vn \l_tmpb_tl
-        {
-            {alt}
+            \tag_if_active:T
             {
-                \tl_if_blank:VTF \l__aTableau_alt_tl
-                  { \__aTableau_tagging_default_text: }
-                  { \tl_set_eq:NN \l_tmpa_tl \l__aTableau_alt_tl }
-                \use:e { \exp_not:N \tikzset { alt = { \exp_not:V \l_tmpa_tl } } }
+                \bool_gset_true:N \g__aTableau_tagging_bool
+                \cs_gset_eq:NN \__aTableau_set_tagging: \__aTableau_set_tagging_keys:
             }
-            {actualtext}
-            {
-                \tl_if_blank:VTF \l__aTableau_actualtext_tl
-                  { \__aTableau_tagging_default_text: }
-                  { \tl_set_eq:NN \l_tmpa_tl \l__aTableau_actualtext_tl }
-                \use:e { \exp_not:N \tikzset { actualtext = { \exp_not:V \l_tmpa_tl } } }
-            }
-            {artifact} { \tikzset { artifact } }
-            {text}     { \tikzset { tagging-setup = {text} } }
-            {off}      { \tikzset { tagging-setup = {off} } }
         }
     }
+    { }
 }
 
 % usage: \__aTableau_tikzpicture:nnn {origin} {aTableau command}
@@ -5005,9 +5281,15 @@
       }
       {   % already inside a tikzpicture environment
           \cs_if_exist:NF \draw { \msg_error:nn {aTableau} { outside-tikzpicture} }
-          % tagging is controlled by the enclosing tikzpicture environment
-          \str_if_eq:VnF \l__aTableau_tagging_tl {auto}
-          { \msg_warning:nnV {aTableau} {tagging-inside-tikzpicture} \l__aTableau_tagging_tl }
+          % tagging is controlled by the enclosing tikzpicture environment,
+          % so warn if the aTableau tagging keys would have changed it
+          \bool_if:NT \g__aTableau_tagging_bool
+          {
+              \bool_lazy_or:nnT
+                { ! \str_if_eq_p:Vn \l__aTableau_tagging_tl {auto} }
+                { ! \tl_if_blank_p:V \l__aTableau_tag_append_tl }
+                { \msg_warning:nn {aTableau} {tagging-inside-tikzpicture} }
+          }
           \__aTableau_set_origin:n {#1}
           \l__aTableau_tikz_before_tl #2 \l__aTableau_tikz_after_tl
       }
@@ -5020,35 +5302,36 @@
 % the settings below so that the aTableau settings can change the beamer
 % overlay command that is used.
 
-% usage: \__aTableau_command_wrapper:nnnn {command type} {settings} {origin} {aTableau command}
-% The command type, such as Tableau, and the arguments of the internal
-% aTableau command are recorded for the default alt text used for tagging.
-\cs_new_protected:Npn \__aTableau_command_wrapper:nnnn #1 #2 #3 #4
+% usage: \__aTableau_command_wrapper:nnnnn {command type} {settings} {origin} {tag source} {aTableau command}
+% The command type, such as Tableau, and the tag source, which is two
+% braced arguments of the command, are recorded for the default alt text
+% used for tagging.
+\cs_new_protected:Npn \__aTableau_command_wrapper:nnnnn #1 #2 #3 #4 #5
 {
     % keep changes to settings local by working inside a group
     \group_begin:
         \tl_set:Nn \l__aTableau_tag_kind_tl {#1}
-        \tl_set:Ne \l__aTableau_tag_source_tl { \exp_not:o { \use_none:n #4 } }
+        \__aTableau_set_tag_source:nn #4
         \keys_set:nn {aTableau} {#2}
-        \__aTableau_tikzpicture:nn {#3} {#4}
+        \__aTableau_tikzpicture:nn {#3} {#5}
     \group_end:
 }
 
-% usage: \__aTableau_beamer_wrapper:nnnnn {command type} {overlay specification} {settings} {origin} {aTableau command}
-\cs_new_protected:Npn \__aTableau_beamer_wrapper:nnnnn #1 #2 #3 #4 #5
+% usage: \__aTableau_beamer_wrapper:nnnnnn {command type} {overlay specification} {settings} {origin} {tag source} {aTableau command}
+\cs_new_protected:Npn \__aTableau_beamer_wrapper:nnnnnn #1 #2 #3 #4 #5 #6
 {
     % Process the keys before invoking \__aTableau_tikzpicture:nn so
     % that the beamer key can change the beamer overlay command
     \group_begin:
         \tl_set:Nn \l__aTableau_tag_kind_tl {#1}
-        \tl_set:Ne \l__aTableau_tag_source_tl { \exp_not:o { \use_none:n #5 } }
+        \__aTableau_set_tag_source:nn #5
         \keys_set:nn {aTableau} {#3}
         \IfNoValueTF {#2}
         {
-            \__aTableau_tikzpicture:nn {#4} {#5}
+            \__aTableau_tikzpicture:nn {#4} {#6}
         }
         {   % apply beamer overlay command
-            \cs:w \l__aTableau_beamer_tl \cs_end: <#2> { \__aTableau_tikzpicture:nn {#4} {#5} }
+            \cs:w \l__aTableau_beamer_tl \cs_end: <#2> { \__aTableau_tikzpicture:nn {#4} {#6} }
         }
     \group_end:
 }
@@ -5077,14 +5360,14 @@
                 % \AbacusCommand <overlay specs> (coord) [style] {#runners} {partition}
                 \NewDocumentCommand#1{ d<> d() O{} m m }
                 {
-                    \__aTableau_beamer_wrapper:nnnnn {#2} {##1} {#3,##3} {##2} { \__aTableau_abacus:nn {##4} {##5} }
+                    \__aTableau_beamer_wrapper:nnnnnn {#2} {##1} {#3,##3} {##2} {{##4}{##5}} { \__aTableau_abacus:nn {##4} {##5} }
                 }
             }
             {
                 % \AbacusCommand (coord) [style] {#runners} {partition}
                 \NewDocumentCommand#1{ d() O{} m m }
                 {
-                    \__aTableau_command_wrapper:nnnn {#2} {#3,##2} {##1} { \__aTableau_abacus:nn {##3} {##4} }
+                    \__aTableau_command_wrapper:nnnnn {#2} {#3,##2} {##1} {{##3}{##4}} { \__aTableau_abacus:nn {##3} {##4} }
                 }
             }
           }
@@ -5095,14 +5378,14 @@
                 % \DiagramCommand <overlay specs> (coord) [style] {entries}
                 \NewDocumentCommand#1{ d<> d() O{} m }
                 {
-                    \__aTableau_beamer_wrapper:nnnnn {#2} {##1} {#3,##3} {##2} { \__aTableau_draw_diagram:n {##4} }
+                    \__aTableau_beamer_wrapper:nnnnnn {#2} {##1} {#3,##3} {##2} {{##4}{}} { \__aTableau_draw_diagram:n {##4} }
                 }
             }
             {
                 % \DiagramCommand (coord) [style] {entries}
                 \NewDocumentCommand#1{ d() O{} m }
                 {
-                    \__aTableau_command_wrapper:nnnn {#2} {#3,##2} {##1} { \__aTableau_draw_diagram:n {##3} }
+                    \__aTableau_command_wrapper:nnnnn {#2} {#3,##2} {##1} {{##3}{}} { \__aTableau_draw_diagram:n {##3} }
                 }
             }
           }
@@ -5113,14 +5396,14 @@
                 % \MultidiagramCommand <overlay specs> (coord) [style] {entries}
                 \NewDocumentCommand#1{ d<> d() O{} m }
                 {
-                    \__aTableau_beamer_wrapper:nnnnn {#2} {##1} {#3,##3} {##2} { \__aTableau_multidiagram:n {##4} }
+                    \__aTableau_beamer_wrapper:nnnnnn {#2} {##1} {#3,##3} {##2} {{##4}{}} { \__aTableau_multidiagram:n {##4} }
                 }
             }
             {
                 % \MultidiagramCommand (coord) [style] {entries}
                 \NewDocumentCommand#1{ d() O{} m }
                 {
-                    \__aTableau_command_wrapper:nnnn {#2} {#3,##2} {##1} { \__aTableau_multidiagram:n {##3} }
+                    \__aTableau_command_wrapper:nnnnn {#2} {#3,##2} {##1} {{##3}{}} { \__aTableau_multidiagram:n {##3} }
                 }
             }
           }
@@ -5131,14 +5414,14 @@
                 % \MultitableauCommand <overlay specs> (coord) [style] {entries}
                 \NewDocumentCommand#1{ d<> d() O{} m }
                 {
-                    \__aTableau_beamer_wrapper:nnnnn {#2} {##1} {#3,##3} {##2} { \__aTableau_multitableau:n {##4} }
+                    \__aTableau_beamer_wrapper:nnnnnn {#2} {##1} {#3,##3} {##2} {{##4}{}} { \__aTableau_multitableau:n {##4} }
                 }
             }
             {
                 % \MultitableauCommand (coord) [style] {entries}
                 \NewDocumentCommand#1{ d() O{} m }
                 {
-                    \__aTableau_command_wrapper:nnnn {#2} {#3,##2} {##1} { \__aTableau_multitableau:n {##3} }
+                    \__aTableau_command_wrapper:nnnnn {#2} {#3,##2} {##1} {{##3}{}} { \__aTableau_multitableau:n {##3} }
                 }
             }
           }
@@ -5149,14 +5432,14 @@
                 % \RibbonTableauCommand <overlay specs> (coord) [style] {entries}
                 \NewDocumentCommand#1{ d<> d() O{} m }
                 {
-                    \__aTableau_beamer_wrapper:nnnnn {#2} {##1} {#3,##3} {##2} { \__aTableau_ribbon_tableau:n {##4} }
+                    \__aTableau_beamer_wrapper:nnnnnn {#2} {##1} {#3,##3} {##2} {{##4}{}} { \__aTableau_ribbon_tableau:n {##4} }
                 }
             }
             {
                 % \RibbonTableauCommand (coord) [style] {entries}
                 \NewDocumentCommand#1{ d() O{} m }
                 {
-                    \__aTableau_command_wrapper:nnnn {#2} {#3,##2} {##1} { \__aTableau_ribbon_tableau:n {##3} }
+                    \__aTableau_command_wrapper:nnnnn {#2} {#3,##2} {##1} {{##3}{}} { \__aTableau_ribbon_tableau:n {##3} }
                 }
             }
           }
@@ -5167,14 +5450,14 @@
                 % \ShiftedDiagramCommand <overlay specs> (coord) [style] {entries}
                 \NewDocumentCommand#1{ d<> d() O{} m }
                 {
-                    \__aTableau_beamer_wrapper:nnnnn {#2} {##1} {shifted,#3,##3} {##2} { \__aTableau_draw_diagram:n {##4} }
+                    \__aTableau_beamer_wrapper:nnnnnn {#2} {##1} {shifted,#3,##3} {##2} {{##4}{}} { \__aTableau_draw_diagram:n {##4} }
                 }
             }
             {
                 % \ShiftedDiagramCommand (coord) [style] {entries}
                 \NewDocumentCommand#1{ d() O{} m }
                 {
-                    \__aTableau_command_wrapper:nnnn {#2} {shifted,#3,##2} {##1} { \__aTableau_draw_diagram:n {##3} }
+                    \__aTableau_command_wrapper:nnnnn {#2} {shifted,#3,##2} {##1} {{##3}{}} { \__aTableau_draw_diagram:n {##3} }
                 }
             }
           }
@@ -5185,14 +5468,14 @@
                 % \ShiftedTableauCommand <overlay specs> (coord) [style] {entries}
                 \NewDocumentCommand#1{ d<> d() O{} m }
                 {
-                    \__aTableau_beamer_wrapper:nnnnn {#2} {##1} {shifted,#3,##3} {##2} { \__aTableau_draw_tableau:n {##4} }
+                    \__aTableau_beamer_wrapper:nnnnnn {#2} {##1} {shifted,#3,##3} {##2} {{##4}{}} { \__aTableau_draw_tableau:n {##4} }
                 }
             }
             {
                 % \ShiftedTableauCommand (coord) [style] {entries}
                 \NewDocumentCommand#1{ d() O{} m }
                 {
-                    \__aTableau_command_wrapper:nnnn {#2} {shifted,#3,##2} {##1} { \__aTableau_draw_tableau:n {##3} }
+                    \__aTableau_command_wrapper:nnnnn {#2} {shifted,#3,##2} {##1} {{##3}{}} { \__aTableau_draw_tableau:n {##3} }
                 }
             }
           }
@@ -5203,14 +5486,14 @@
                 % \SkewDiagramCommand <overlay specs> (coord) [style] {skew shape} {entries}
                 \NewDocumentCommand#1{ d<> d() O{} m m }
                 {
-                    \__aTableau_beamer_wrapper:nnnnn {#2} {##1} {skew={##4},#3,##3} {##2} { \__aTableau_draw_diagram:n {##5} }
+                    \__aTableau_beamer_wrapper:nnnnnn {#2} {##1} {skew={##4},#3,##3} {##2} {{##4}{##5}} { \__aTableau_draw_diagram:n {##5} }
                 }
             }
             {
                 % \SkewDiagramCommand (coord) [style] {skew shape} {entries}
                 \NewDocumentCommand#1{ d() O{} m m }
                 {
-                    \__aTableau_command_wrapper:nnnn {#2} {skew={##3},#3,##2} {##1} { \__aTableau_draw_diagram:n {##4} }
+                    \__aTableau_command_wrapper:nnnnn {#2} {skew={##3},#3,##2} {##1} {{##3}{##4}} { \__aTableau_draw_diagram:n {##4} }
                 }
             }
           }
@@ -5221,14 +5504,14 @@
                 % \SkewTableauCommand <overlay specs> (coord) [style] {skew shape} {entries}
                 \NewDocumentCommand#1{ d<> d() O{} m m }
                 {
-                    \__aTableau_beamer_wrapper:nnnnn {#2} {##1} {skew={##4},#3,##3} {##2} { \__aTableau_draw_tableau:n {##5} }
+                    \__aTableau_beamer_wrapper:nnnnnn {#2} {##1} {skew={##4},#3,##3} {##2} {{##4}{##5}} { \__aTableau_draw_tableau:n {##5} }
                 }
             }
             {
                 % \SkewTableauCommand (coord) [style] {skew shape} {entries}
                 \NewDocumentCommand#1{ d() O{} m m }
                 {
-                    \__aTableau_command_wrapper:nnnn {#2} {skew={##3},#3,##2} {##1} { \__aTableau_draw_tableau:n {##4} }
+                    \__aTableau_command_wrapper:nnnnn {#2} {skew={##3},#3,##2} {##1} {{##3}{##4}} { \__aTableau_draw_tableau:n {##4} }
                 }
             }
           }
@@ -5239,14 +5522,14 @@
                 % \TableauCommandCommand <overlay specs> (coord) [style] {entries}
                 \NewDocumentCommand#1{ d<> d() O{} m }
                 {
-                    \__aTableau_beamer_wrapper:nnnnn {#2} {##1} {#3,##3} {##2} { \__aTableau_draw_tableau:n {##4} }
+                    \__aTableau_beamer_wrapper:nnnnnn {#2} {##1} {#3,##3} {##2} {{##4}{}} { \__aTableau_draw_tableau:n {##4} }
                 }
             }
             {
                 % \TableauCommandCommand (coord) [style] {entries}
                 \NewDocumentCommand#1{ d() O{} m }
                 {
-                    \__aTableau_command_wrapper:nnnn {#2} {#3,##2} {##1} { \__aTableau_draw_tableau:n {##3} }
+                    \__aTableau_command_wrapper:nnnnn {#2} {#3,##2} {##1} {{##3}{}} { \__aTableau_draw_tableau:n {##3} }
                 }
             }
           }
@@ -5257,14 +5540,14 @@
                 % \TabloidCommand <overlay specs> (coord) [style] {entries}
                 \NewDocumentCommand#1{ d<> d() O{} m }
                 {
-                    \__aTableau_beamer_wrapper:nnnnn {#2} {##1} {tabloid,#3,##3} {##2} { \__aTableau_draw_tableau:n {##4} }
+                    \__aTableau_beamer_wrapper:nnnnnn {#2} {##1} {tabloid,#3,##3} {##2} {{##4}{}} { \__aTableau_draw_tableau:n {##4} }
                 }
             }
             {
                 % \TabloidCommand (coord) [style] {entries}
                 \NewDocumentCommand#1{ d() O{} m }
                 {
-                    \__aTableau_command_wrapper:nnnn {#2} {tabloid,#3,##2} {##1} { \__aTableau_draw_tableau:n {##3} }
+                    \__aTableau_command_wrapper:nnnnn {#2} {tabloid,#3,##2} {##1} {{##3}{}} { \__aTableau_draw_tableau:n {##3} }
                 }
             }
           }
@@ -5275,14 +5558,14 @@
                 % \YoungWall <overlay specs> (coord) [style] {entries}
                 \NewDocumentCommand#1{ d<> d() O{} m }
                 {
-                    \__aTableau_beamer_wrapper:nnnnn {#2} {##1} {bricked,french,reverse,#3,##3} {##2} { \__aTableau_draw_tableau:n {##4} }
+                    \__aTableau_beamer_wrapper:nnnnnn {#2} {##1} {bricked,french,reverse,#3,##3} {##2} {{##4}{}} { \__aTableau_draw_tableau:n {##4} }
                 }
             }
             {
                 % \YoungWall (coord) [style] {entries}
                 \NewDocumentCommand#1{ d() O{} m }
                 {
-                    \__aTableau_command_wrapper:nnnn {#2} {french,reverse,bricked,#3,##2} {##1} { \__aTableau_draw_tableau:n {##3} }
+                    \__aTableau_command_wrapper:nnnnn {#2} {french,reverse,bricked,#3,##2} {##1} {{##3}{}} { \__aTableau_draw_tableau:n {##3} }
                 }
             }
           }
@@ -5311,8 +5594,20 @@
 
 % ---------------------------------------------------------------------------
 % Finally, now that everything is defined, process the package options.
+%
+% Only the options given to \usepackage[...]{atableau} are processed.
+% \ProcessKeyOptions also applies any global (class) option whose name is a
+% key of the family being processed, so processing the aTableau family
+% directly would pass \documentclass[border=2pt]{standalone} to the boolean
+% border key. Instead, we process the options using a family with no keys and
+% an unknown key handler. Global options are only applied to keys that exist,
+% so they are ignored, whereas every local option is given to the unknown key
+% handler, which sets it as an aTableau key. Using \CurrentOption, which is
+% the entire option, passes on options with and without an = sign. (See
+% \DeclareUnknownKeyHandler and \ProcessKeyOptions in clsguide.)
 
-\ProcessKeyOptions[ aTableau ]
+\DeclareUnknownKeyHandler[ aTableau-options ] { \keys_set:nV { aTableau } \CurrentOption }
+\ProcessKeyOptions[ aTableau-options ]
 
 \endinput
 

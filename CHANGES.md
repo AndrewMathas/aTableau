@@ -5,14 +5,15 @@
 
 # **aTableau** - Change log
 
-## Version 2.3.2 - 2026-?
+## Version 2.4.0 - 2026-?
 
 - Adds the `multi` to apply **aTableau** keys to component pictures in multishapes
 - Adds the `separator style` to apply TikZ styling to the separators between components in multishapes
-- Adds support for tagged PDF files: the `tagging`, `alt`, `actualtext` and `artifact` keys, with default alternative text for every picture
-- Fixes the dotted line on the right-hand side of `dotted rows` when the first dotted row is empty
-- Speeds up drawing tableaux and diagrams by 10-20%, and abacuses by about 5%, by computing coordinates using dimensions and caching the coordinate offsets
-- Adds tests for PDF tagging to `test_atableau.py` (option `-T`)
+- Adds support for tagged PDF files, including the `tagging`, `alt`, `actualtext`, `artifact`, `tag append` and `style tags` keys
+- Fixes a bug in `dotted rows` when the first dotted row is empty
+- Improves the drawing speed of pictures by using TeX dimensions instead of LaTeX floats
+- Improves drawing order of ribbons and snobs
+- Improves testing framework, adding tests for beamer and tagging tests
 
 ## Version 2.3.1 - 2026-10-02
 

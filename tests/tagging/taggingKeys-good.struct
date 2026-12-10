@@ -1,10 +1,7 @@
-Document
-  text-unit
-    text
-      Figure Alt='A standard tableau of shape (2,1)'
-      Span ActualText='lambda'
-      Formula
-      Formula
-      Formula
-      Figure Alt='Young diagram: 2,1'
-      Figure Alt='Overriding a global artifact'
+Figure Alt='A standard tableau of shape (2,1)'
+Span ActualText='lambda'
+Formula
+Formula
+Formula
+Figure Alt='Young diagram of shape 2,1'
+Figure Alt='Overriding a global artifact'

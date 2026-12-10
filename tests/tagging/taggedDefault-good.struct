@@ -1,6 +1,3 @@
-Document
-  text-unit
-    text
-      Figure Alt='Tableau: 12,3'
-      Figure Alt='Abacus with 3 runners: 4,2,1'
-      Figure Alt='Shifted diagram: 3,2'
+Figure Alt='Tableau with entries 12,3'
+Figure Alt='Abacus with 3 runners and bead positions 4,2,1'
+Figure Alt='Shifted diagram of shape 3,2'

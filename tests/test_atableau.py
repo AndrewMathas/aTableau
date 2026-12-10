@@ -34,8 +34,9 @@ options:
   -d, --diff                Open image-diffs for the examples that have changed (requires magick)
   -k, --keep                Keep the generated example image files
   -q, --quiet               Quiet mode: only print files with discrepancies
-  -I, --images              Only test the example and beamer images
+  -I, --images              Only test the example images
   -T, --tagging             Only test the PDF tagging of the files in tests/tagging
+  -B, --beamer              Only test the beamer wrapper using tests/beamer/atableau_beamer.tex
   -v, --verbose             Enable verbose printing
   -t, --threshold THRESHOLD Percentage of pixels that must differ (default: 0.05)
   -w, --workers WORKERS     Number of workers to use when checking examples (default: 16)
@@ -89,6 +90,8 @@ tests/.test_failures. Running
 
 re-checks just those examples and opens an image-diff for any that are
 still bad, without having to remember which files failed or re-type them.
+Each image-diff shows the new image, the changes in red and the good image,
+which is labelled "good".
 
 When new examples are added to the manual, they can be extracted using:
 
@@ -117,14 +120,15 @@ of each structure element, is compared with the corresponding "good" file,
 such as taggingKeys-good.struct.
 
 The beamer wrapper for the aTableau commands is only used when beamer is
-loaded, so it is not tested by the examples. Instead, atableau_beamer.tex is
-compiled in the tests/beamer directory, using a symbolic link, and an image
-of all of its slides, one above the other, is compared with the good image
-atableau_beamer-good.webp.
+loaded, so it is not tested by the examples. Instead, -B compiles
+atableau_beamer.tex in the tests/beamer directory and compares an image of
+all of its slides, one above the other, with the good image
+atableau_beamer-good.webp. The beamer PDF is included in the distribution, so
+when this test passes the PDF is restored using git checkout.
 
-By default, the script tests the example images, the beamer wrapper and the
-PDF tagging. Use -I to test only the images, including the beamer images, and
--T to test only the tagging. All of the other options work with -I and -T, so
+By default, the script tests the example images and the PDF tagging. Use -I
+to test only the images, -T to test only the tagging and -B to test only the
+beamer wrapper. All of the other options work with -I, -T and -B, so
 
     test_examples.py -T -i     initialises the good structure files
     test_examples.py -T -d     prints a diff for each changed structure file
@@ -170,6 +174,30 @@ from PIL import Image, ImageChops
 # ------------------------------------------------------------------------
 # execution
 
+# A font for labelling the good image in image-diffs. ImageMagick does not
+# always have a usable default font, so we look for one. If none is found,
+# the label is omitted.
+LABEL_FONTS = [
+    "/System/Library/Fonts/Helvetica.ttc",  # macOS
+    "/System/Library/Fonts/Supplemental/Arial.ttf",  # macOS
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",  # Debian/Ubuntu
+    "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",  # Fedora
+    "/usr/share/fonts/TTF/DejaVuSans.ttf",  # Arch
+    "C:/Windows/Fonts/arial.ttf",  # Windows
+]
+LABEL_FONT = next((font for font in LABEL_FONTS if os.path.isfile(font)), None)
+
+# Label the good image, which is the last of the three images, by adding
+# a strip above every image and writing "good" in the strip above the good
+# image, so the label never covers the image and the images stay aligned.
+GOOD_LABEL = (
+    rf"""-gravity north -splice 0x40 \
+  \( -clone 2 -font "{LABEL_FONT}" -pointsize 30 -fill blue -annotate +0+6 good \) \
+  -delete 2 +gravity"""
+    if LABEL_FONT
+    else ""
+)
+
 # An image magick command to open up an example image and its good
 # version, with an image-diff in the middle.
 COMPARE_IMAGES = r"""magick {image}.webp {image}-good.webp \
@@ -180,10 +208,11 @@ COMPARE_IMAGES = r"""magick {image}.webp {image}-good.webp \
   \( -clone 3 -clone 4 -compose over -composite \) \
   -delete 0,1,4 \
   -swap 1,2 \
-  -background white -bordercolor white -border 10 \
+  -background white GOOD_LABEL \
+  -bordercolor white -border 10 \
   -bordercolor blue -border 5 \
   +smush +10 {image_diff}
-"""
+""".replace("GOOD_LABEL", GOOD_LABEL)
 
 # Per-pixel colour difference (0-255) at or below which a change is treated as
 # rendering/encoding noise rather than a genuine change to the example.
@@ -284,11 +313,37 @@ def run_parallel_command(options, files):
                         os.replace(f"{file}{ext}", f"{file}-good{ext}")
                         print(f" - {example_number(file):<14} updated ({file})")
 
-        elif not options.quiet:
-            print("\nChanged examples:\n" + "\n".join(sorted(bad_examples)))
 
     if not options.quiet:
-        print(f"\n{passed} examples {options.action.replace('ing', 'ed')}")
+        if options.action == "updating":
+            # the examples that changed were updated, or not, above. Report
+            # the numbers of changed and unchanged examples, omitting zeros
+            changed = sum("Error" not in file for file in bad_examples)
+            counts = [
+                f"{number} {kind}"
+                for number, kind in ((changed, "changed"), (passed, "unchanged"))
+                if number > 0
+            ]
+            if counts:
+                example = "example" if changed + passed == 1 else "examples"
+                print(f"\n{example.capitalize()}: {', '.join(counts)}")
+        else:
+            # report the numbers of passed and failed examples, omitting zeros
+            failed = len(bad_examples)
+            verb = options.action.replace("ing", "ed")
+            if failed == 0:
+                example = "example" if passed == 1 else "examples"
+                print(f"\n{passed} {example} {verb}")
+            else:
+                example = "example" if passed + failed == 1 else "examples"
+                counts = ", ".join(
+                    f"{number} {kind}"
+                    for number, kind in ((passed, "passed"), (failed, "failed"))
+                    if number > 0
+                )
+                print(f"\n{passed + failed} {example} {verb}: {counts}")
+
+    return bad_examples
 
 
 def save_last_failures(failed_files):
@@ -381,9 +436,11 @@ def make_image(file, ext):
         top += page.height
     image.save(f"{file}{ext}", "WEBP")
 
-    # remove the PDF, log file and, for beamer, the auxiliary files
+    # remove the PDF and the auxiliary files, except that the beamer PDF is
+    # kept because it is included in the distribution
+    keep = (".tex", ".webp", ".pdf") if file == BEAMER_FILE else (".tex", ".webp")
     for aux in Path().glob(f"{file}.*"):
-        if aux.suffix not in (".tex", ".webp"):
+        if aux.suffix not in keep:
             aux.unlink()
 
 
@@ -491,7 +548,8 @@ def checking_image(file, options):
     example, page = example_number(file).split(", ")
     if different_images(file, options):
         bad_example = f" - {example:<13}: BAD {page:<7} ({file})"
-        print(red_text(bad_example))
+        if not options.quiet:
+            print(red_text(bad_example))
         if options.diff:
             # create a side-by-side image and then open it
             image_diff = Path(tempfile.gettempdir()) / f"{file}.png"
@@ -511,13 +569,20 @@ def checking_image(file, options):
 # PDF tagging tests
 
 
+# structure elements that LaTeX always adds, which are omitted from the
+# structure trees
+OMITTED_STRUCTURE = ("/Document", "/text-unit", "/text")
+
+
 def structure_tree(pdf_file):
     r"""
     Return a string describing the structure tree of `pdf_file`. Each
     structure element is printed on a separate line, indented by its depth in
     the tree, together with its alternative and actual text, when present.
     Marked content, which links the structure to the page contents, is not
-    included because it is not stable between compilations.
+    included because it is not stable between compilations. The Document,
+    text-unit and text elements, which LaTeX adds for the document and its
+    paragraphs, are omitted because they are always present.
     """
     lines = []
 
@@ -528,6 +593,10 @@ def structure_tree(pdf_file):
             return
         if not isinstance(node, pikepdf.Dictionary) or "/S" not in node:
             return  # marked content
+        if str(node.S) in OMITTED_STRUCTURE:
+            if "/K" in node:
+                walk(node.K, depth)
+            return
         line = "  " * depth + str(node.S)[1:]
         for key in ("/Alt", "/ActualText"):
             if key in node:
@@ -617,7 +686,8 @@ def checking_struct(file, options):
     diff = struct_diff(file)
     if diff:
         bad_example = f" - {example:<13}: BAD {kind:<7} ({file})"
-        print(red_text(bad_example))
+        if not options.quiet:
+            print(red_text(bad_example))
         if options.diff or options.verbose:
             print(diff)
         return bad_example
@@ -732,7 +802,7 @@ if __name__ == "__main__":
         "--images",
         action="store_true",
         default=False,
-        help="Only test the example and beamer images (default: test images and tagging)",
+        help="Only test the example images (default: test images and tagging)",
     )
     suite.add_argument(
         "-T",
@@ -741,6 +811,14 @@ if __name__ == "__main__":
         default=False,
         help="Only test the PDF tagging of the files in tests/tagging"
         " (default: test images and tagging)",
+    )
+    suite.add_argument(
+        "-B",
+        "--beamer",
+        action="store_true",
+        default=False,
+        help="Only test the beamer wrapper using tests/beamer/atableau_beamer.tex"
+        " (default: not tested)",
     )
 
     parser.add_argument(
@@ -830,20 +908,20 @@ if __name__ == "__main__":
 
     # The image tests are in the tests directory, the beamer test is in
     # tests/beamer, and the tagging tests are in tests/tagging. By default
-    # they are all run: -I selects the image and beamer tests and -T the
-    # tagging tests.
+    # the image and tagging tests are run: -I selects the image tests, -T the
+    # tagging tests and -B the beamer test.
     # The tagging tests have their own directory because extracting the
     # examples from the manual removes the LaTeX files in tests.
     suites = []
-    if not options.tagging:
-        suites.append(("example images", tests_dir, False))
+    if options.beamer:
         suites.append(("beamer wrapper", tests_dir / "beamer", False))
-    if not options.images:
-        suites.append(("PDF tagging", tests_dir / "tagging", True))
+    else:
+        if not options.tagging:
+            suites.append(("example images", tests_dir, False))
+        if not options.images:
+            suites.append(("PDF tagging", tests_dir / "tagging", True))
 
-    # the beamer test uses a symbolic link to the beamer example
-    beamer_link = tests_dir / "beamer" / f"{BEAMER_FILE}.tex"
-
+    all_bad_examples = []  # the failures from all suites, reported at the end
     for title, directory, tagging in suites:
         # each suite gets its own copy of the options because -l changes them
         suite_options = copy.copy(options)
@@ -881,4 +959,23 @@ if __name__ == "__main__":
         # act on the example files. When extracting, this creates the good
         # files for any new examples, including the good structure files for
         # the tagged examples that are displayed in the manual
-        run_parallel_command(suite_options, example_files)
+        bad_examples = run_parallel_command(suite_options, example_files)
+        if suite_options.action == "checking":
+            # errors are printed in full when they happen, so only their
+            # first line is listed at the end
+            all_bad_examples += [bad.splitlines()[0] for bad in sorted(bad_examples)]
+
+        # the beamer PDF is in the distribution, so restore it when it passes
+        if (
+            options.beamer
+            and suite_options.action == "checking"
+            and not bad_examples
+        ):
+            subprocess.run(
+                ["git", "checkout", "--", f"{BEAMER_FILE}.pdf"],
+                capture_output=True,
+            )
+
+    # list the failures once all of the suites have finished
+    if all_bad_examples:
+        print(red_text("\nBAD examples:\n" + "\n".join(all_bad_examples)))

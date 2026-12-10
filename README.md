@@ -18,7 +18,7 @@ A LaTeX package for **symmetric group combinatorics**, with commands for:
 - Young diagrams
 - Young walls
 
-<img src="./aTableau_readme.webp" align="right" width="330" alt="aTableau example">
+<img src="./atableau_readme.webp" align="right" width="330" alt="aTableau example">
 
 ```latex
 \Tableau{1[circle,fill=red]23,45,6}
@@ -59,10 +59,9 @@ The package consists of:
 - make_release - shell script that runs some sanity checks and then creates the ctan tar file
 - manual_times - rough regression test giving times for each version to compile the manual
 - compile_time - shell script for updating manual_times. Uses hyperfine
-- tests/test_atableau.py - python script that checks for changes in the examples from the manual
 - tests/atableau_example.cls - class file for testing examples from the manual
-- test/beamer/atableau_beamer.pdf - image used in manual
-- test/beamer/atableau_beamer.tex - latex source for image in manual
+- tests/test_atableau.py - python script that checks for changes in the examples from the manual
+- tests/ - various files used by the manual and testing code
 
 ## Author
 

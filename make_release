@@ -98,7 +98,7 @@ run_test_suite() {
   else
     echo
     echo "Run test suite using test_atableau.py (images, beamer and tagging) -- this will take a while"
-    test_out=$(./tests/test_atableau.py -q 2>&1)
+    test_out=$(./tests/test_atableau.py -q 2>&1; ./tests/test_atableau.py -q -B 2>&1)
     if grep -qE "BAD|Error" <<<"$test_out"; then
       fail "test_atableau.py reported discrepancies:"
       grep -E "BAD|Error" <<<"$test_out" | sed -E 's/\x1b\[[0-9;]*m//g; s/^/      /'

@@ -1,5 +1,2 @@
-Document
-  text-unit
-    text
-      Formula
-        Span ActualText='lambda'
+Formula
+  Span ActualText='lambda'

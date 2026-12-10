@@ -1,6 +1,6 @@
 % ----------------------------------------------------------------------
 % atableau_example.cls - Andrew Mathas (C) 2022-2026
-% Modified: 01:23 Saturday, 11 July 2026
+% Modified: 11:35 Thursday, 10 December 2026
 % ----------------------------------------------------------------------
 
 % This class file is part of the testing framework for the aTableau
@@ -47,6 +47,7 @@
   decorations.pathmorphing,
   matrix,
   patterns,
+  shadings
 }
 
 \tikzset{

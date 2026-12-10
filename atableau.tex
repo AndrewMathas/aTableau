@@ -1,6 +1,6 @@
 % ----------------------------------------------------------------------
 % aTableau manual - Andrew Mathas (C) 2022-2026
-% Modified: 22:18 Tuesday, 08 December 2026
+% Modified: 12:09 Thursday, 10 December 2026
 % ----------------------------------------------------------------------
 \documentclass{amsart}
 \usepackage[svgnames,table]{xcolor}
@@ -466,6 +466,7 @@
 \newcommand\TikZ{\href{https://www.ctan.org/pkg/tikz}{Ti\textit{k}Z}\xspace}
 \newcommand\arXiv{\href{https://arxiv.org/}{arXiv}\xspace}
 \newcommand\ctan[1]{\href{https://www.ctan.org/pkg/#1}{\texttt{#1}}}
+\newcommand\TaggingProject{\href{https://latex3.github.io/tagging-project/}{\LaTeX\ Tagged PDF Project}\xspace}
 
 \lstdefinestyle{aTableau}
 {
@@ -646,6 +647,7 @@
   patterns,
   shadows.blur,
   shapes.geometric,
+  shadings,
 }
 \tikzset{
   shadowed/.style={
@@ -2001,6 +2003,23 @@
   See also the \option{scale}, \option{xscale}, and \option{yscale}
   options.
 
+  \option[rectangle]{box shape=shape}[a \TikZ node shape]
+
+  The \option{box shape} is set automatically by the different tableau
+  conventions to \textsf{rectangle} for the \option{english} and
+  \option{french}, or to \textsf{diamond} for \option{australian} and
+  \option{russian}. As such, this is really an internal key, but
+  \option{box shape} can be used to set the \TikZ shape of the tableau
+  boxes.
+
+  \begin{example}{boxShape}
+  \Tableau[box shape=circle]{123,455,674} \qquad
+  \Tableau[box shape=star]{123,455,674}
+  \end{example}
+
+  Changing the shape of the \TikZ node also affects the available
+  anchors, so this can have unintended consequences.
+
   \option[\aTableauColour{Main}]{box text=colour}[a \LaTeX~colour]
 
   As with \TikZ-nodes, use \option{box text} to set the default text
@@ -2463,7 +2482,7 @@
   \Tableau[xscale=2]{ 13{10}{11}{1+x}, 2{1+x} }
   \end{example}
 
-  When using the \textsf{australian} and \textsf{russian} conventions,
+  When using the \option{australian} and \option{russian} conventions,
   \option{xscale} and \option{yscale} scale in both the \textsf{x}
   direction and the \textsf{y}-direction, reflecting how these tableaux
   grow with increasing column and row index, respectively.
@@ -4430,6 +4449,16 @@
   can be used with \keyword{\YoungWall}. In addition, the following
   dedicated keys are available.
 
+  \option[\texttt{\textbackslash scriptsize}]{brick font=font command}[\LaTeX\ font command]
+
+  Sets the font used for the entries of the Young bricks. This only
+  affects the entries in the Young bricks, and not ordinary ``tableau
+  boxes'' in the Young wall.
+
+  \begin{example}{brickFont}
+  \YoungWall[brick font=\tiny]{*H0/1*H0/1*H0/1,222,2}
+  \end{example}
+
   \option[\aTableauColour{Star}]{ground state=colour}[a \LaTeX\ colour]
 
   Sets the background colour of the ground state bricks \keyword{*Ha/b}
@@ -4825,12 +4854,25 @@
   on the right are flat. The \option{traditional} key provides another way
   to change the abacus style.
 
+  \option[circle]{bead shape=shape}[a \TikZ\ node shape]
+
+  Sets the \TikZ shape of the abacus beads. Changing the shape can have
+  unintended consequences, but it is sometimes useful. The
+  \option{traditional} abacus style changes the default shape to
+  \keyword{rounded rectangle}.
+
+  \begin{example}{abacusBeadShape}
+  \Abacus{3}{3_3,[shape=diamond]2^2,1^3} \qquad
+  \Abacus[bead shape=diamond]{3}{3_3,2^2,1^3}
+  \end{example}
+
   \option[white]{bead text=colour}[a \LaTeX~colour]
 
   The \option{bead text} key sets the text colour of the abacus labels.
 
   \begin{example}{abacusBeadText}
-  \Abacus[bead=blue, bead text=yellow] {3}{3_3,2^2,1^3}
+  \Abacus{3}{3_3,2^2,1^3} \qquad
+  \Abacus[bead=blue, bead text=yellow]{3}{3_3,2^2,1^3}
   \end{example}
 
   \option[0]{beads=number of beads}[non-negative integer]
@@ -5118,6 +5160,16 @@ mode. See also \option{row labels} and \option{runner labels}.
 
   As with the \option{label} key for tableaux, by default, the runner
   labels are typeset in mathematics mode.
+
+  \option[ball]{shading=shading}[a \TikZ\ shading]
+
+  Sets the \TikZ\ shading used for the abacus beads.
+
+  \begin{example}{abacusShading} % \usetikzlibrary{shadings}
+  \Abacus{3}{5,2^3,1} \qquad
+  \Abacus[shading=color wheel]{3}{5,2^3,1} \qquad
+  \Abacus[shading=axis]{3}{5,2^3,1}
+  \end{example}
 
   \option[\aTableauColour{Inner}]{tick=colour}[a \LaTeX\ colour]
   \option*[semithick]{tick style=style}[\TikZ-styling]
@@ -5483,21 +5535,30 @@ mode. See also \option{row labels} and \option{runner labels}.
     \option{australian}        & Use the Australian convention for tableaux          & \Yes & \No \\
     \option{bead}              & Set the colour of the abacus beads                  & \No  & \Yes \\
     \option{bead font}         & Set the font used for the abacus bead labels        & \No  & \Yes \\
+    \option{bead height}       & Set the height of the beads on a traditional abacus & \No  & \Yes \\
+    \option{bead shape}        & Set the shape of the abacus beads                   & \No  & \Yes \\
     \option{bead sep}          & The distance between adjacent beads on a runner     & \No  & \Yes \\
     \option{bead size}         & The diameter of the abacus beads                    & \No  & \Yes \\
     \option{bead style}        & Set the style of the abacus beads                   & \No  & \Yes \\
     \option{bead text}         & Set the colour of the abacus bead labels            & \No  & \Yes \\
+    \option{bead width}        & Set the width of the beads on a traditional abacus  & \No  & \Yes \\
     \option{beads}             & Set the number of beads on the abacus               & \No  & \Yes \\
     \option{beamer}            & Set the \ctan{beamer} overlay specification command & \Yes & \Yes \\
+    \option{beam width}        & Set the height of the beams on a traditional abacus & \No  & \Yes \\
     \option{beta numbers}      & Abacus bead specifications entered as beta numbers  & \No  & \Yes \\
     \option*{border}           & Draw the tableau border                             & \Yes & \No \\
     \option{border colour}     & Set tableau border colour                           & \Yes & \No \\
     \option{border style}      & Set tableau border style                            & \Yes & \No \\
+    \option{box fill}          & Set tableau box fill colour                         & \Yes & \No \\
     \option{box font}          & Set tableau box font                                & \Yes & \No \\
     \option{box height}        & Set tableau box height                              & \Yes & \No \\
+    \option{box shape}         & Set tableau box shape                               & \Yes & \No \\
     \option{box style}         & Set tableau box style                               & \Yes & \No \\
+    \option{box text}          & Set tableau box text colour                         & \Yes & \No \\
     \option{box width}         & Set tableau box width                               & \Yes & \No \\
+    \option{brick font}        & Set the font used for Young bricks                  & \Yes & \No \\
     \option*{boxes}            & Draw inner walls around tableau boxes               & \Yes & \No \\
+    \option{bricked}           & Enable Young wall bricks in tableaux                & \Yes & \No \\
     \option{cartan}            & Set Cartan type for residues                        & \Yes & \Yes[abacus] \\
     \option{charge}            & Set charge for contents and residues                & \Yes & \Yes[abacus] \\
     \option{colour theme}      & Set the \aTableau colour theme                      & \Yes & \Yes \\
@@ -5526,6 +5587,7 @@ mode. See also \option{row labels} and \option{runner labels}.
     \option{label style}       & Set style of the picture label                      & \Yes & \Yes[abacus]\\
     \option{left delimiter}    & Set left delimiter for a multitableau               & \Yes & \No \\
     \option{math boxes}        & Typeset box and label entries in math-mode          & \Yes & \Yes[abacus] \\
+    \option{multi}             & Set keys for the components of a multishape         & \Yes & \No \\
     \option{name}              & Prefix of named coordinates                         & \Yes & \Yes[abacus] \\
     \option{north}             & Make abacuses grow towards the north                & \No  & \Yes\\
     \option{paths}             & Add paths to a diagram or tableau                   & \Yes & \No \\
@@ -5558,6 +5620,7 @@ mode. See also \option{row labels} and \option{runner labels}.
     \option{separator style}   & Apply \TikZ styling to the separators of multishapes & \Yes & \No \\
     \option*{separators}       & Enable separators in a multitableau                 & \Yes & \No \\
     \option{shape}             & Set the shape of a ribbon tableau                   & \Yes & \No \\
+    \option{shading}           & Set the shading of the abacus beads                 & \No  & \Yes \\
     \option{shifted}           & True for a shifted tableau                          & \Yes & \No \\
     \option{skew}              & Set inner skew shape                                & \Yes & \No \\
     \option*{skew border}      & Set skew border colour                              & \Yes & \No \\
@@ -5568,10 +5631,12 @@ mode. See also \option{row labels} and \option{runner labels}.
     \option{snob box style}    & Set the style of boxes on a snob                    & \Yes & \No \\
     \option{snob style}        & Set the snob style                                  & \Yes & \No \\
     \option{snobs}             & Add snobs to a tableau                              & \Yes & \No \\
+    \option{style tags}        & Keep entry styles in tagged PDF alternative text    & \Yes & \Yes \\
     \option{south}             & Make abacuses grow towards the south                & \Yes & \No \\
     \option{styles}            & Shorthand for defining single use \TikZ-styles      & \Yes & \Yes[abacus] \\
     \option{tableau star}      & Set \TikZ-style of tableau $*$-nodes                & \Yes & \No \\
     \option{tabloid}           & True for a tabloid                                  & \Yes & \No \\
+    \option{tag append}        & Append text to the tagged PDF alternative text      & \Yes & \Yes \\
     \option{tagging}           & Set how pictures are tagged in tagged PDF files     & \Yes & \Yes \\
     \option{text boxes}        & Typeset box and label entries in text mode          & \Yes & \Yes[abacus] \\
     \option{tick length}       & Set the length of the ticks on the abacus runners   & \No  & \Yes \\
@@ -5638,6 +5703,7 @@ mode. See also \option{row labels} and \option{runner labels}.
        aTableau/groundState     & Background colour for Young wall ground state \\
        aTableau/innerWall       & Inner tableau walls\\
        aTableau/leftDelimiter   & Left delimiter in a multishape\\
+       aTableau/delimiterPath   & Sets the delimiter colour \\
        aTableau/namedTick       & Named nodes for abacus ticks\\
        aTableau/path            & Paths \\
        aTableau/pathBox         & Boxes in paths \\
@@ -5671,11 +5737,11 @@ mode. See also \option{row labels} and \option{runner labels}.
   the \aTableau package.
 
   % --------------------------------------------------------------
-  \subsection{Accessibility and tagged PDF files}\label{SS:Tagging}
+  \subsection{Accessibility and PDF tagging}\label{SS:Tagging}
   \index{tagging}\index{accessibility}
 
-  The \LaTeX\ Project's tagging project makes it possible to produce
-  accessible, or tagged, PDF files by starting a document with
+  The \TaggingProject makes it possible to produce accessible, or
+  tagged, PDF files by starting a document with
   \keyword{\DocumentMetadata}, such as
   \begin{quote}
     \keyword{\DocumentMetadata{tagging=on, pdfstandard=ua-2, lang=en}}
@@ -5692,15 +5758,16 @@ mode. See also \option{row labels} and \option{runner labels}.
   tags indented, together with their alternative text (\textit{Alt}) or
   actual text (\textit{ActualText}). Each example is the body of a
   document that starts with the \keyword{\DocumentMetadata} command
-  above, which is omitted from the examples. The \textit{Document}, \textit{text-unit}
-  and \textit{text} tags are added by \LaTeX\ for the document and the
-  paragraph that contains the pictures.
+  above, which is omitted from the examples. \LaTeX\ adds
+  \textit{Document}, \textit{text-unit} and \textit{text} tags for the
+  document and its paragraphs. These tags are always present, so they are
+  omitted from the structure trees.
 
-  By default, the alternative text is the type of the picture followed
-  by its \LaTeX\ source. For example, the alternative text for
-  \keyword{\Tableau{12,3}} is \textit{Tableau: 12,3}, and the
+  By default, the alternative text describes the type of the picture
+  using its \LaTeX\ source. For example, the alternative text for
+  \keyword{\Tableau{12,3}} is \textit{Tableau with entries 12,3}, and the
   alternative text for \keyword{\Abacus{3}{4,2,1}} is
-  \textit{Abacus with 3 runners: 4,2,1}.
+  \textit{Abacus with 3 runners and bead positions 4,2,1}.
 
   \begin{taggedexample}{taggedDefault}
   \Tableau{12,3}
@@ -5708,32 +5775,54 @@ mode. See also \option{row labels} and \option{runner labels}.
   \ShiftedDiagram{3,2}
   \end{taggedexample}
 
+  The next example shows the default alternative text for each of the
+  \aTableau commands.
+
+  \begin{taggedexample}{taggedCommands}
+  \Abacus{3}{4^2,2,0}
+  \Diagram{4,2}
+  \Multidiagram{2,1|1}
+  \Multitableau{12,3|45}
+  \RibbonTableau{11,12}
+  \ShiftedDiagram{4,2,1}
+  \ShiftedTableau{123,45}
+  \SkewDiagram{2,1}{3^2}
+  \SkewTableau{1,2}{45,27,31}
+  \Tableau{123,45}
+  \Tabloid{12,3}
+  \YoungWall{012,1}
+  \end{taggedexample}
+
   When an \aTableau command is used in mathematics mode, this text is used
   as the \emph{actual text} of the picture, so that it is read as part of
   the surrounding formula.
 
   \begin{taggedexample}{taggedMath}
-  The tableau $\Tableau{12,3}$ has
-  shape $\Diagram{2,1}$.
+  The tableau $\Tableau{12,3}$ has shape $\Diagram{2,1}$.
   \end{taggedexample}
 
-  The following keys can be used to give a better description of your
-  picture.
+  The following keys can be used to fine-tune the automatic tagging of
+  \aTableau pictures.
 
   \option[auto]{tagging=value}[auto, alt, actualtext, artifact, text, off]
 
-  Sets how \aTableau pictures are tagged:
-  \begin{options}
-    \item[*auto] tag pictures as figures with alternative text, or with
-    actual text in mathematics mode. This is the default.
-    \item[*alt] tag pictures as figures with alternative text.
-    \item[*actualtext] replace the picture with its actual text, which
-    is suitable for small pictures that act like symbols.
-    \item[*artifact] mark the picture as decoration, which screen readers ignore.
-    \item[*text] use the \TikZ default, which tags the text in each
+  The \option{tagging} key ties into the tagging infrastructure provided
+  by the \TaggingProject.
+
+  \begin{itemize}
+    \item\option{tagging=auto} tag pictures as figures with
+    \emph{alternative text}, or with \emph{actual text} in mathematics
+    mode. This is the default.
+    \item\option{tagging=alt} tag pictures as figures with
+    \emph{alternative text}.
+    \item\option{tagging=actualtext} replace the picture with its
+    \emph{actual text}, which is suitable for small pictures that act
+    like symbols.
+    \item\option{tagging=artifact} mark the picture as decoration, which screen readers ignore.
+    \item\option{tagging=text} use the \TikZ default, which tags the text in each
     node, such as the tableau entries, separately.
-    \item[*off] do not tag the picture.
-  \end{options}
+    \item\option{tagging=off} do not tag the picture.
+  \end{itemize}
 
   The \keyword{tagging=text} setting is rarely useful. As the next
   example shows, the entries of a tableau are tagged as separate formulas,
@@ -5746,7 +5835,7 @@ mode. See also \option{row labels} and \option{runner labels}.
   \option[]{alt=text}[plain text]
 
   Sets the alternative text for the picture and sets
-  \keyword{tagging=alt}. The text should be plain text because \LaTeX\
+  \option{tagging=alt}. The \emph{text} should be plain text because \LaTeX\
   commands are removed from it.
 
   \begin{taggedexample}{taggedAlt}
@@ -5756,8 +5845,8 @@ mode. See also \option{row labels} and \option{runner labels}.
     beads}]{2}{3,1}
   \end{taggedexample}
 
-  Setting \keyword{alt} in mathematics mode tags the picture as a figure,
-  rather than using actual text.
+  Setting \option{alt} in mathematics mode tags the picture as a figure,
+  rather than using \emph{actual text}.
 
   \begin{taggedexample}{taggedAltMath}
   $\Tableau[alt={A tableau}]{12,3}$
@@ -5766,24 +5855,52 @@ mode. See also \option{row labels} and \option{runner labels}.
   \option[]{actualtext=text}[plain text]
 
   Sets the actual text for the picture and sets
-  \keyword{tagging=actualtext}. Actual text replaces the picture, so it
-  should be read naturally in the surrounding text.
+  \option{tagging=actualtext}. Actual text replaces the picture,
+  allowing it to be read naturally with the surrounding text.
 
   \begin{taggedexample}{taggedActualtext}
-  We write $f_{\Diagram[actualtext=
-    {lambda}]{2,1}}$ for the function.
+  We write
+  $f_{\Diagram[actualtext=lambda]{2,1}}$
+  for the function.
   \end{taggedexample}
 
   \option[]{artifact}
 
-  Equivalent to \keyword{tagging=artifact}. Use this for decorative
+  Equivalent to \option{tagging=artifact}. Use this for decorative
   pictures, or pictures that are already described by the surrounding text.
-  In the next example the second tableau is an artifact, so it does not
+  In the next example the second tableau is an \emph{artifact}, so it does not
   appear in the structure tree.
 
   \begin{taggedexample}{taggedArtifact}
   \Tableau{12,3}
   \Tableau[artifact]{12,3}
+  \end{taggedexample}
+
+  \option[]{tag append=text}[plain text]
+
+  Appends text to the default tagging text. This can be used to describe
+  styling or other features of the picture because these are not
+  captured by the automatic tagging of \aTableau pictures. This key has
+  no effect when \option{alt} or \option{actualtext} is used.
+
+  \begin{taggedexample}{taggedTagAppend}
+  \Tableau[
+    tag append=The entry 3 is removable
+  ]{12,[red]3}
+  \end{taggedexample}
+
+  \option[false]{style tags=true/false}[true, false]
+
+  By default, the styles of the entries, such as \keyword{[red]} in
+  \keyword{\Tableau{12,[red]3}}, and of ribbons are removed from the
+  default alternative, or actual, text because \TikZ styles will not
+  mean anything to the average reader. Setting \option{style tags=true},
+  or just \option{style tags}, keeps these styles. In both cases,
+  \option{tag append} can be used to explain what the styles mean.
+
+  \begin{taggedexample}{taggedStyleTags}
+  \Tableau{12,[red]3}
+  \Tableau[style tags]{12,[red]3}
   \end{taggedexample}
 
   As with all \aTableau keys, the tagging keys can be set for several
@@ -5795,19 +5912,25 @@ mode. See also \option{row labels} and \option{runner labels}.
   \Diagram{2,2}
   \end{taggedexample}
 
-  These keys are ignored, with a warning, when an \aTableau command is
-  used inside a \keyword{tikzpicture} environment because the
-  \keyword{tikzpicture} is tagged as a single picture. In this case, use
-  the \TikZ keys \keyword{alt}, \keyword{actualtext} or
-  \keyword{artifact} with the \keyword{tikzpicture} environment.
+  The tagging keys are ignored, with a warning, when an \aTableau
+  command is used inside a \keyword{tikzpicture} environment because the
+  \TaggingProject tags a \keyword{tikzpicture} environment as a single
+  picture. In this case, use the \TikZ keys \keyword{alt},
+  \keyword{actualtext} or \keyword{artifact} with the
+  \keyword{tikzpicture} environment.
 
   \begin{taggedexample}{taggedTikzpicture}
-  \begin{tikzpicture}[alt={A tableau
-       and its shape}]
+  \begin{tikzpicture}[alt={A tableau and its shape}]
     \Tableau(0,0){12,3}
     \Diagram(3,0){2,1}
   \end{tikzpicture}
   \end{taggedexample}
+
+  \begin{warning}
+    The \aTableau tagging code is only implemented for English.
+    Depending on demand, and how the \TaggingProject evolves,
+    other languages could be supported in a future release.
+  \end{warning}
 
   % --------------------------------------------------------------
   \subsection{\aTableau and the \arXiv}
@@ -6079,11 +6202,9 @@ tikz after={ % add the red and blue arrows
     Andrew Stacey.
 
   Most of this package was written before the rise of AI. The hooks to
-  make \aTableau compatible with the
-  \href{https://latex3.github.io/tagging-project/}
-       {\LaTeX\ Tagged PDF Project} were added using Claude
-  (see \autoref{SS:Tagging}), which was also used to optimise some of
-  the drawing code. In accordance with \TeX Live and \ctan
+  make \aTableau compatible with the \TaggingProject were added using
+  Claude (see \autoref{SS:Tagging}), which was also used to optimise the
+  existing drawing code. In accordance with \TeX Live and \ctan
   guidelines, the package author has manually reviewed all generated
   code, verified its compatibility with the package's license
   (\href{https://\aTableauMeta{license_url}}{\aTableauMeta{license}}),
